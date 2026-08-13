@@ -29,7 +29,28 @@ CREATE TABLE IF NOT EXISTS expenses (
 );
 
 CREATE TABLE IF NOT EXISTS sync_metadata (
-  key TEXT PRIMARY KEY,
-  value TEXT NOT NULL
+  user_id TEXT NOT NULL,
+  entity_type TEXT NOT NULL,
+  last_pull_timestamp TEXT,
+  last_pull_id TEXT,
+  sync_status TEXT NOT NULL DEFAULT 'IDLE',
+  PRIMARY KEY (user_id, entity_type)
 );
+
+CREATE TABLE IF NOT EXISTS mutations (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  entity_type TEXT NOT NULL,
+  entity_id TEXT NOT NULL,
+  operation TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  state TEXT NOT NULL DEFAULT 'PENDING',
+  created_at TEXT NOT NULL,
+  error_details TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_mutations_user_id ON mutations(user_id);
+CREATE INDEX IF NOT EXISTS idx_mutations_state ON mutations(state);
+CREATE INDEX IF NOT EXISTS idx_mutations_user_state ON mutations(user_id, state);
+CREATE INDEX IF NOT EXISTS idx_mutations_entity_id ON mutations(entity_id);
 `;

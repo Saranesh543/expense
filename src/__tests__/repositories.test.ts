@@ -35,7 +35,7 @@ describe('Local Database and Repositories', () => {
     it('new database initializes at expected schema version', () => {
       const db = getDB();
       const { user_version } = db.getFirstSync<{ user_version: number }>('PRAGMA user_version')!;
-      expect(user_version).toBe(1); // LOCAL_SCHEMA_VERSION is 1
+      expect(user_version).toBe(2); // LOCAL_SCHEMA_VERSION is 2
     });
 
     it('is safe to initialize repeatedly and leaves existing database unchanged', () => {
@@ -64,7 +64,7 @@ describe('Local Database and Repositories', () => {
       initDB(); // Will run v1 logic
 
       const { user_version } = db.getFirstSync<{ user_version: number }>('PRAGMA user_version')!;
-      expect(user_version).toBe(1);
+      expect(user_version).toBe(2);
 
       // Verify data survived
       const survived = expRepoA.getById(exp.id);

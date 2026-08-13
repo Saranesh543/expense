@@ -28,6 +28,21 @@ export interface LocalExpense {
 }
 
 export interface SyncMetadata {
-  key: string;
-  value: string;
+  user_id: string;
+  entity_type: string;
+  last_pull_timestamp: string | null;
+  last_pull_id: string | null;
+  sync_status: string;
+}
+
+export interface Mutation {
+  id: string;
+  user_id: string;
+  entity_type: string;
+  entity_id: string;
+  operation: 'INSERT' | 'UPDATE' | 'ARCHIVE';
+  payload: string; // JSON string
+  state: 'PENDING' | 'IN_FLIGHT' | 'CONFLICTED' | 'FAILED';
+  created_at: string;
+  error_details: string | null;
 }
