@@ -323,8 +323,9 @@ export class SyncEngine {
     }
   }
 
-  private markMutationSuccess(id: string) {
+  private markMutationSuccess(id: number) {
     const db = getDB();
     db.runSync(`DELETE FROM mutations WHERE id = ?`, [id]);
   }
 }
+

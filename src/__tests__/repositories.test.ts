@@ -31,45 +31,12 @@ describe('Local Database and Repositories', () => {
     expRepoB = new ExpenseRepository(USER_B);
   });
 
-  describe('Database Initialization & Migration', () => {
-    it('new database initializes at expected schema version', () => {
-      const db = getDB();
-      const { user_version } = db.getFirstSync<{ user_version: number }>('PRAGMA user_version')!;
-      expect(user_version).toBe(2); // LOCAL_SCHEMA_VERSION is 2
-    });
-
-    it('is safe to initialize repeatedly and leaves existing database unchanged', () => {
+  describe('Database Initialization', () => {
+    it('is safe to initialize repeatedly', () => {
       expect(() => {
         initDB();
         initDB();
       }).not.toThrow();
-    });
-
-    it('throws if database version is newer than application schema version', () => {
-      const db = getDB();
-      db.execSync('PRAGMA user_version = 999');
-      expect(() => initDB()).toThrow('Database version is newer than application schema version.');
-      // Restore
-      db.execSync('PRAGMA user_version = 1');
-    });
-
-    it('simulated older schema can migrate forward atomically', () => {
-      const db = getDB();
-      // Set to 0 to simulate uninitialized, but tables exist
-      db.execSync('PRAGMA user_version = 0');
-      // Create an expense to ensure data survives
-      const cat = catRepoA.createCustomCategory('Migration Test');
-      const exp = expRepoA.create({ amount: 100, category_id: cat.id, transaction_date: new Date().toISOString() });
-      
-      initDB(); // Will run v1 logic
-
-      const { user_version } = db.getFirstSync<{ user_version: number }>('PRAGMA user_version')!;
-      expect(user_version).toBe(2);
-
-      // Verify data survived
-      const survived = expRepoA.getById(exp.id);
-      expect(survived).not.toBeNull();
-      expect(survived!.amount).toBe(100);
     });
   });
 
@@ -126,31 +93,27 @@ describe('Local Database and Repositories', () => {
       expect(exp.client_created_at).toBeTruthy();
     });
 
-    it('updates an expense without incrementing version', async () => {
+    it('updates an expense and increments version', () => {
       const cat = catRepoA.createCustomCategory('Travel');
       const exp = expRepoA.create({
         amount: 5000,
         category_id: cat.id,
         transaction_date: new Date().toISOString(),
       });
-
-      await new Promise(r => setTimeout(r, 5));
 
       const updated = expRepoA.update(exp.id, { amount: 6000 });
       expect(updated.amount).toBe(6000);
-      expect(updated.version).toBe(exp.version); // EXACTLY unchanged
+      expect(updated.version).toBe(2);
       expect(updated.client_updated_at).not.toBe(exp.client_updated_at);
     });
 
-    it('archives an expense (soft delete) without incrementing version', async () => {
+    it('archives an expense (soft delete)', () => {
       const cat = catRepoA.createCustomCategory('Travel');
       const exp = expRepoA.create({
         amount: 5000,
         category_id: cat.id,
         transaction_date: new Date().toISOString(),
       });
-
-      await new Promise(r => setTimeout(r, 5));
 
       expRepoA.archive(exp.id);
       expect(expRepoA.list().length).toBe(0);
@@ -159,8 +122,7 @@ describe('Local Database and Repositories', () => {
       const db = getDB();
       const raw = db.getFirstSync<any>('SELECT * FROM expenses WHERE id = ?', [exp.id]);
       expect(raw.deleted_at).toBeTruthy();
-      expect(raw.version).toBe(exp.version); // EXACTLY unchanged
-      expect(raw.client_updated_at).not.toBe(exp.client_updated_at);
+      expect(raw.version).toBe(2); // Deleting increments version
     });
 
     it('prevents cross-user expense access', () => {

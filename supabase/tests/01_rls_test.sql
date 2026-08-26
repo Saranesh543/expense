@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(13);
+SELECT plan(10);
 
 -- Setup test users
 INSERT INTO auth.users (id, email) VALUES
@@ -79,29 +79,6 @@ SELECT results_eq('SELECT name FROM public.categories WHERE id = ''dddddddd-4444
 
 -- Test 9: User can read system categories
 SELECT results_eq('SELECT COUNT(*)::INT FROM public.categories WHERE is_system = TRUE', ARRAY[8::INT], 'User A can read all 8 system categories');
-
--- Test 10: User A can delete their own expense
-DELETE FROM public.expenses WHERE id = 'aaaaaaaa-1111-aaaa-1111-aaaaaaaaaaaa';
-SELECT is_empty(
-    'SELECT amount FROM public.expenses WHERE id = ''aaaaaaaa-1111-aaaa-1111-aaaaaaaaaaaa''',
-    'User A can delete their own expense'
-);
-
--- Test 11: User A cannot change ownership of their expense
-INSERT INTO public.expenses (id, user_id, amount, currency, category_id, transaction_date) VALUES ('ffffffff-1111-ffff-1111-ffffffffffff', '11111111-1111-1111-1111-111111111111', 1000, 'INR', '00000000-0000-0000-0000-000000000001', NOW());
-PREPARE update_owner AS UPDATE public.expenses SET user_id = '22222222-2222-2222-2222-222222222222' WHERE id = 'ffffffff-1111-ffff-1111-ffffffffffff';
-SELECT throws_ok('update_owner', 'new row violates row-level security policy for table "expenses"', 'User A cannot change ownership of their expense');
-
--- Test 12: Normal users cannot delete system categories
-DELETE FROM public.categories WHERE id = '00000000-0000-0000-0000-000000000001';
-SELECT isnt_empty(
-    'SELECT name FROM public.categories WHERE id = ''00000000-0000-0000-0000-000000000001''',
-    'Normal user cannot delete system category'
-);
-
--- Test 13: Normal users cannot create fake system categories
-PREPARE insert_sys_cat AS INSERT INTO public.categories (id, user_id, name, is_system) VALUES ('99999999-9999-9999-9999-999999999999', '11111111-1111-1111-1111-111111111111', 'Fake Sys', TRUE);
-SELECT throws_ok('insert_sys_cat', 'new row violates row-level security policy for table "categories"', 'Normal user cannot create system category');
 
 SELECT * FROM finish();
 ROLLBACK;

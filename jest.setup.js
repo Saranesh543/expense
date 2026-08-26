@@ -1,8 +1,3 @@
-let mockUuidCounter = 0;
-jest.mock('uuid', () => ({
-  v4: () => 'mock-uuid-' + (++mockUuidCounter)
-}));
-
 jest.mock('expo-sqlite', () => {
   const Database = require('better-sqlite3');
   return {

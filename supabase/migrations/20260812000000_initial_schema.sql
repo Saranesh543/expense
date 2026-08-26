@@ -116,8 +116,3 @@ CREATE TRIGGER expense_update_trigger
 BEFORE UPDATE ON public.expenses
 FOR EACH ROW
 EXECUTE FUNCTION handle_expense_update();
-
--- Grant table privileges to authenticated users
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.profiles TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.categories TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.expenses TO authenticated;

@@ -46,26 +46,6 @@ export class ExpenseRepository {
           now
         ]
       );
-
-      const payload = JSON.stringify({
-        id,
-        user_id: this.userId,
-        amount: params.amount,
-        currency: 'INR',
-        category_id: params.category_id,
-        merchant: params.merchant || null,
-        payment_method: params.payment_method || null,
-        note: params.note || null,
-        transaction_date: params.transaction_date,
-        client_created_at: now,
-        client_updated_at: now,
-      });
-
-      db.runSync(
-        `INSERT INTO mutations (id, user_id, entity_type, entity_id, operation, payload, state, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [uuidv4(), this.userId, 'expense', id, 'INSERT', payload, 'PENDING', now]
-      );
     });
 
     return this.getById(id)!;
@@ -104,6 +84,7 @@ export class ExpenseRepository {
       const updatedPaymentMethod = params.payment_method !== undefined ? params.payment_method : existing.payment_method;
       const updatedNote = params.note !== undefined ? params.note : existing.note;
       const updatedTransactionDate = params.transaction_date ?? existing.transaction_date;
+      const newVersion = existing.version + 1;
 
       db.runSync(
         `UPDATE expenses SET 
@@ -113,7 +94,8 @@ export class ExpenseRepository {
           payment_method = ?, 
           note = ?, 
           transaction_date = ?, 
-          client_updated_at = ?
+          client_updated_at = ?, 
+          version = ?
          WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
         [
           updatedAmount,
@@ -123,26 +105,10 @@ export class ExpenseRepository {
           updatedNote,
           updatedTransactionDate,
           now,
+          newVersion,
           id,
           this.userId
         ]
-      );
-
-      const payload = JSON.stringify({
-        id,
-        amount: updatedAmount,
-        category_id: updatedCategoryId,
-        merchant: updatedMerchant,
-        payment_method: updatedPaymentMethod,
-        note: updatedNote,
-        transaction_date: updatedTransactionDate,
-        expected_version: existing.version,
-      });
-
-      db.runSync(
-        `INSERT INTO mutations (id, user_id, entity_type, entity_id, operation, payload, state, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [uuidv4(), this.userId, 'expense', id, 'UPDATE', payload, 'PENDING', now]
       );
     });
 
@@ -154,13 +120,8 @@ export class ExpenseRepository {
     const now = new Date().toISOString();
 
     db.withTransactionSync(() => {
-      const existing = this.getById(id);
-      if (!existing) {
-        throw new Error('Expense not found or already deleted');
-      }
-
       const result = db.runSync(
-        `UPDATE expenses SET deleted_at = ?, client_updated_at = ? 
+        `UPDATE expenses SET deleted_at = ?, client_updated_at = ?, version = version + 1 
          WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
         [now, now, id, this.userId]
       );
@@ -168,18 +129,6 @@ export class ExpenseRepository {
       if (result.changes === 0) {
         throw new Error('Expense not found or already deleted');
       }
-
-      const payload = JSON.stringify({
-        id,
-        deleted_at: now,
-        expected_version: existing.version,
-      });
-
-      db.runSync(
-        `INSERT INTO mutations (id, user_id, entity_type, entity_id, operation, payload, state, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [uuidv4(), this.userId, 'expense', id, 'ARCHIVE', payload, 'PENDING', now]
-      );
     });
   }
 }

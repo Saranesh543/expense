@@ -19,15 +19,15 @@ SELECT lives_ok(
 
 -- Test 2: zero rejected
 PREPARE insert_zero AS INSERT INTO public.expenses (id, user_id, amount, currency, category_id, transaction_date) VALUES ('bbbbbbbb-1111-bbbb-1111-bbbbbbbbbbbb', '11111111-1111-1111-1111-111111111111', 0, 'INR', '00000000-0000-0000-0000-000000000001', NOW());
-SELECT throws_ok('insert_zero', 'new row for relation "expenses" violates check constraint "check_expense_amount_positive"', 'zero amount rejected');
+SELECT throws_ok('insert_zero', 'new row for relation "expenses" violates check constraint "expenses_amount_check"', 'zero amount rejected');
 
 -- Test 3: negative rejected
 PREPARE insert_negative AS INSERT INTO public.expenses (id, user_id, amount, currency, category_id, transaction_date) VALUES ('cccccccc-1111-cccc-1111-cccccccccccc', '11111111-1111-1111-1111-111111111111', -100, 'INR', '00000000-0000-0000-0000-000000000001', NOW());
-SELECT throws_ok('insert_negative', 'new row for relation "expenses" violates check constraint "check_expense_amount_positive"', 'negative amount rejected');
+SELECT throws_ok('insert_negative', 'new row for relation "expenses" violates check constraint "expenses_amount_check"', 'negative amount rejected');
 
 -- Test 4: non-INR rejected
 PREPARE insert_usd AS INSERT INTO public.expenses (id, user_id, amount, currency, category_id, transaction_date) VALUES ('dddddddd-1111-dddd-1111-dddddddddddd', '11111111-1111-1111-1111-111111111111', 100, 'USD', '00000000-0000-0000-0000-000000000001', NOW());
-SELECT throws_ok('insert_usd', 'new row for relation "expenses" violates check constraint "check_expense_currency_inr"', 'non-INR rejected');
+SELECT throws_ok('insert_usd', 'new row for relation "expenses" violates check constraint "expenses_currency_check"', 'non-INR rejected');
 
 SELECT * FROM finish();
 ROLLBACK;

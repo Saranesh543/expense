@@ -22,13 +22,9 @@ export function parseInputToPaise(input: string): number {
     throw new MoneyValidationError('Input cannot be empty');
   }
 
-  let normalized = trimmed;
-  if (normalized.startsWith('.')) normalized = '0' + normalized;
-  if (normalized.startsWith('-.')) normalized = '-0.' + normalized.substring(2);
-
   // Regex to exactly match valid monetary input: optionally leading minus, digits, optional up to 2 decimal places
-  // e.g., 100, 100.5, 100.50, -50, 0.5
-  const match = /^([+-]?\d+)(\.(\d+))?$/.exec(normalized);
+  // e.g., 100, 100.5, 100.50, -50
+  const match = /^([+-]?\d+)(\.(\d+))?$/.exec(trimmed);
   
   if (!match) {
     throw new MoneyValidationError('Invalid monetary format');

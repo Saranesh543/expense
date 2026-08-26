@@ -17,7 +17,7 @@ VALUES ('aaaaaaaa-1111-aaaa-1111-aaaaaaaaaaaa', '11111111-1111-1111-1111-1111111
 
 SELECT results_eq(
     'SELECT version FROM public.expenses WHERE id = ''aaaaaaaa-1111-aaaa-1111-aaaaaaaaaaaa''',
-    ARRAY[1::INTEGER],
+    ARRAY[1::BIGINT],
     'INSERT with version=999 resets version to 1'
 );
 
@@ -26,7 +26,7 @@ UPDATE public.expenses SET version = 999 WHERE id = 'aaaaaaaa-1111-aaaa-1111-aaa
 
 SELECT results_eq(
     'SELECT version FROM public.expenses WHERE id = ''aaaaaaaa-1111-aaaa-1111-aaaaaaaaaaaa''',
-    ARRAY[2::INTEGER],
+    ARRAY[2::BIGINT],
     'UPDATE with version=999 increments version by 1'
 );
 

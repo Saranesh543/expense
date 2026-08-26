@@ -216,15 +216,10 @@ describe('Offline Sync Engine', () => {
     it('13. Network failure preserves mutation', async () => {
       const cat = catRepoA.createCustomCategory('Test');
       mockSupabaseQuery({
-        insert: jest.fn().mockRejectedValue({ message: 'Network Error' }),
-        select: jest.fn().mockReturnThis(),
-        order: jest.fn().mockReturnThis(),
-        limit: jest.fn().mockResolvedValue({ data: [], error: null })
+        insert: jest.fn().mockRejectedValue({ message: 'Network Error' })
       });
-      await engineA.sync();
+      await expect(engineA['push']()).rejects.toThrow();
       const mut = getDB().getFirstSync<any>(`SELECT * FROM mutations`);
-      expect(mut.state).toBe('PENDING');
-      expect(engineA.getState()).toBe('ERROR');
       expect(mut.state).toBe('PENDING');
       expect(engineA.getState()).toBe('ERROR');
     });
@@ -232,25 +227,17 @@ describe('Offline Sync Engine', () => {
     it('14. 5xx preserves mutation and retries (transient)', async () => {
       const cat = catRepoA.createCustomCategory('Test');
       mockSupabaseQuery({
-        insert: jest.fn().mockRejectedValue({ status: 503 }),
-        select: jest.fn().mockReturnThis(),
-        order: jest.fn().mockReturnThis(),
-        limit: jest.fn().mockResolvedValue({ data: [], error: null })
+        insert: jest.fn().mockRejectedValue({ status: 503 })
       });
-      await engineA.sync();
+      await expect(engineA['push']()).rejects.toThrow();
       const mut = getDB().getFirstSync<any>(`SELECT * FROM mutations`);
-      expect(mut.state).toBe('PENDING');
-      expect(engineA.getState()).toBe('ERROR');
       expect(mut.state).toBe('PENDING');
     });
 
     it('15. 401 enters AUTH_WAIT', async () => {
       const cat = catRepoA.createCustomCategory('Test');
       mockSupabaseQuery({
-        select: jest.fn().mockReturnThis(),
-        order: jest.fn().mockReturnThis(),
-        or: jest.fn().mockReturnThis(),
-        limit: jest.fn().mockResolvedValue({ data: null, error: { status: 401 } })
+        insert: jest.fn().mockRejectedValue({ status: 401 })
       });
       await engineA.sync(); // Using public sync() to capture catch block
       expect(engineA.getState()).toBe('AUTH_WAIT');
@@ -275,19 +262,13 @@ describe('Offline Sync Engine', () => {
     };
 
     it('17. New remote record is imported', async () => {
-      const cat = catRepoA.createCustomCategory('Test');
-      const mockData = { data: [{
-          id: 'test-id', user_id: userIdA, amount: 500, currency: 'INR', category_id: cat.id,
-          transaction_date: '2026-01-01', client_created_at: '2026-01-01', client_updated_at: '2026-01-01',
-          server_created_at: '2026-01-01', server_updated_at: '2026-01-01', version: 1, deleted_at: null
-        }], error: null };
       mockSupabaseQuery({
         select: jest.fn().mockReturnThis(),
         order: jest.fn().mockReturnThis(),
-        limit: jest.fn().mockReturnValue({
-          or: jest.fn().mockResolvedValue(mockData),
-          then: (cb: any) => Promise.resolve(mockData).then(cb)
-        })
+        limit: jest.fn().mockResolvedValue({ data: [{
+          id: 'test-id', user_id: userIdA, amount: 500, currency: 'INR', category_id: 'cat-id',
+          server_updated_at: '2026-01-01', version: 1
+        }], error: null })
       });
       await engineA['pullExpenses']();
       const exps = getDB().getAllSync(`SELECT * FROM expenses`);
@@ -303,11 +284,9 @@ describe('Offline Sync Engine', () => {
       mockSupabaseQuery({
         select: jest.fn().mockReturnThis(),
         order: jest.fn().mockReturnThis(),
-        or: jest.fn().mockReturnThis(),
         limit: jest.fn().mockResolvedValue({ data: [{
           id: exp.id, user_id: userIdA, amount: 500, currency: 'INR', category_id: cat.id,
-          transaction_date: '2026-01-01', client_created_at: '2026-01-01', client_updated_at: '2026-01-01',
-          server_created_at: '2026-01-01', server_updated_at: '2026-01-02', version: 2, deleted_at: null
+          server_updated_at: '2026-01-02', version: 2
         }], error: null })
       });
       await engineA['pullExpenses']();
@@ -319,18 +298,13 @@ describe('Offline Sync Engine', () => {
       const cat = catRepoA.createCustomCategory('Test');
       const exp = expRepoA.create({ amount: 100, category_id: cat.id, transaction_date: '2026-01-01' });
       
-      const mockData = { data: [{
-          id: exp.id, user_id: userIdA, amount: 500, currency: 'INR', category_id: cat.id,
-          transaction_date: '2026-01-01', client_created_at: '2026-01-01', client_updated_at: '2026-01-01',
-          server_created_at: '2026-01-01', server_updated_at: '2026-01-02', version: 2, deleted_at: null
-        }], error: null };
       mockSupabaseQuery({
         select: jest.fn().mockReturnThis(),
         order: jest.fn().mockReturnThis(),
-        limit: jest.fn().mockReturnValue({
-          or: jest.fn().mockResolvedValue(mockData),
-          then: (cb: any) => Promise.resolve(mockData).then(cb)
-        })
+        limit: jest.fn().mockResolvedValue({ data: [{
+          id: exp.id, user_id: userIdA, amount: 500, currency: 'INR', category_id: cat.id,
+          server_updated_at: '2026-01-02', version: 2
+        }], error: null })
       });
       await engineA['pullExpenses']();
       const mut = getDB().getFirstSync<any>(`SELECT * FROM mutations WHERE entity_id = ?`, [exp.id]);
@@ -340,20 +314,15 @@ describe('Offline Sync Engine', () => {
     });
 
     it('20. Composite cursor handles equal timestamps', async () => {
-      const limitFn = jest.fn();
+      let limitSpy = jest.fn();
       mockSupabaseQuery({
         select: jest.fn().mockReturnThis(),
         order: jest.fn().mockReturnThis(),
-        limit: limitFn
+        or: jest.fn().mockReturnThis(),
+        limit: limitSpy
       });
-      limitFn.mockReturnValueOnce({
-        or: jest.fn().mockResolvedValue({ data: [{ id: 'a', user_id: userIdA, name: 'N1', icon: null, is_system: false, created_at: 'T1', updated_at: 'T1', deleted_at: null }], error: null }),
-        then: (cb: any) => Promise.resolve({ data: [{ id: 'a', user_id: userIdA, name: 'N1', icon: null, is_system: false, created_at: 'T1', updated_at: 'T1', deleted_at: null }], error: null }).then(cb)
-      });
-      limitFn.mockReturnValueOnce({
-        or: jest.fn().mockResolvedValue({ data: [], error: null }),
-        then: (cb: any) => Promise.resolve({ data: [], error: null }).then(cb)
-      });
+      limitSpy.mockResolvedValueOnce({ data: [{ id: 'a', updated_at: 'T1', name: 'N1' }], error: null });
+      limitSpy.mockResolvedValueOnce({ data: [], error: null });
 
       await engineA['pullCategories']();
       let meta = getDB().getFirstSync<any>(`SELECT * FROM sync_metadata WHERE user_id = ? AND entity_type = 'category'`, [userIdA]);

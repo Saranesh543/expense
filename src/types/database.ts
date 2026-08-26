@@ -27,6 +27,23 @@ export interface LocalExpense {
   deleted_at: string | null;
 }
 
+export interface LocalRecurringExpense {
+  id: string;
+  user_id: string;
+  amount: number;
+  currency: string;
+  category_id: string;
+  merchant: string | null;
+  note: string | null;
+  frequency: 'daily' | 'weekly' | 'monthly' | 'yearly';
+  start_date: string;
+  next_occurrence: string;
+  is_active: number;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
 export interface SyncMetadata {
   user_id: string;
   entity_type: string;
@@ -36,13 +53,12 @@ export interface SyncMetadata {
 }
 
 export interface Mutation {
-  id: string;
+  id: number;
   user_id: string;
   entity_type: string;
   entity_id: string;
-  operation: 'INSERT' | 'UPDATE' | 'ARCHIVE';
-  payload: string; // JSON string
-  state: 'PENDING' | 'IN_FLIGHT' | 'CONFLICTED' | 'FAILED';
+  operation: string;
+  payload: any;
   created_at: string;
-  error_details: string | null;
+  status: string;
 }
