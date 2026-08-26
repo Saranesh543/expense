@@ -1,8 +1,9 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import { Text } from './Text';
 import { useTheme } from '../../contexts/ThemeContext';
 import { GlassView } from './GlassView';
-import { spacing, typography, radii } from '../../theme/theme';
+import { spacing, radii } from '../../theme';
 import { formatPaiseToRupees } from '../../lib/utils/money';
 
 interface BudgetProgressProps {
@@ -11,46 +12,66 @@ interface BudgetProgressProps {
 }
 
 export function BudgetProgress({ budget, spent }: BudgetProgressProps) {
-  const { colors } = useTheme();
-  const styles = React.useMemo(() => getStyles(colors), [colors]);
+  const { colors, isDark } = useTheme();
 
   const remaining = Math.max(0, budget - spent);
   const usedPercentage = budget > 0 ? (spent / budget) * 100 : 0;
   const clampedPercentage = Math.min(100, Math.max(0, usedPercentage));
-  
   const overBudget = spent > budget;
-  
+
   return (
-    <GlassView radius={radii.lg} style={styles.container}>
+    <GlassView radius={radii.xl} style={styles.container} elevation={1}>
       <View style={styles.header}>
-        <Text style={styles.title}>Monthly budget</Text>
-        <Text style={styles.budgetAmount}>{formatPaiseToRupees(budget)}</Text>
+        <Text variant="caption" color={colors.secondaryText}>
+          Monthly Budget
+        </Text>
+        <Text variant="title" weight="700" color={colors.primaryText}>
+          ₹{formatPaiseToRupees(budget)}
+        </Text>
       </View>
-      
-      <View style={styles.progressTrack}>
-        <View 
+
+      <View style={[styles.progressTrack, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)' }]}>
+        <View
           style={[
-            styles.progressFill, 
-            { width: `${clampedPercentage}%` },
-            overBudget && { backgroundColor: colors.danger }
-          ]} 
+            styles.progressFill,
+            {
+              width: `${clampedPercentage}%`,
+              backgroundColor: overBudget ? colors.danger : colors.accent,
+            },
+          ]}
         />
       </View>
 
       <View style={styles.statsRow}>
         <View style={styles.statBox}>
-          <Text style={styles.statLabel}>Spent</Text>
-          <Text style={[styles.statValue, overBudget && { color: colors.danger }]}>
-            {formatPaiseToRupees(spent)}
+          <Text variant="caption" color={colors.mutedText}>
+            Spent
+          </Text>
+          <Text
+            variant="body"
+            weight="700"
+            color={overBudget ? colors.danger : colors.primaryText}
+          >
+            ₹{formatPaiseToRupees(spent)}
           </Text>
         </View>
         <View style={styles.statBox}>
-          <Text style={styles.statLabel}>Remaining</Text>
-          <Text style={styles.statValue}>{formatPaiseToRupees(remaining)}</Text>
+          <Text variant="caption" color={colors.mutedText}>
+            Remaining
+          </Text>
+          <Text variant="body" weight="700" color={colors.primaryText}>
+            ₹{formatPaiseToRupees(remaining)}
+          </Text>
         </View>
         <View style={[styles.statBox, styles.statBoxRight]}>
-          <Text style={styles.statLabel}>Used</Text>
-          <Text style={[styles.statValue, overBudget && { color: colors.danger }]}>
+          <Text variant="caption" color={colors.mutedText}>
+            Used
+          </Text>
+          <Text
+            variant="body"
+            weight="700"
+            color={overBudget ? colors.danger : colors.accent}
+          >
             {usedPercentage.toFixed(1)}%
           </Text>
         </View>
@@ -59,11 +80,10 @@ export function BudgetProgress({ budget, spent }: BudgetProgressProps) {
   );
 }
 
-const getStyles = (colors: any) => StyleSheet.create({
+const styles = StyleSheet.create({
   container: {
     padding: spacing.lg,
-    marginHorizontal: spacing.xl,
-    marginBottom: spacing.lg,
+    marginVertical: spacing.sm,
   },
   header: {
     flexDirection: 'row',
@@ -71,27 +91,15 @@ const getStyles = (colors: any) => StyleSheet.create({
     alignItems: 'baseline',
     marginBottom: spacing.md,
   },
-  title: {
-    color: colors.mutedText,
-    ...typography.label,
-    fontSize: 14,
-  },
-  budgetAmount: {
-    color: colors.accent,
-    ...typography.title,
-    fontSize: 18,
-  },
   progressTrack: {
-    height: 8,
-    borderRadius: radii.pill,
-    backgroundColor: colors.glassFill,
+    height: 7,
+    borderRadius: 3.5,
     overflow: 'hidden',
-    marginBottom: spacing.md,
+    marginBottom: spacing.lg,
   },
   progressFill: {
     height: '100%',
-    borderRadius: radii.pill,
-    backgroundColor: colors.accent,
+    borderRadius: 3.5,
   },
   statsRow: {
     flexDirection: 'row',
@@ -102,15 +110,5 @@ const getStyles = (colors: any) => StyleSheet.create({
   },
   statBoxRight: {
     alignItems: 'flex-end',
-  },
-  statLabel: {
-    color: colors.mutedText,
-    ...typography.caption,
-    marginBottom: 2,
-  },
-  statValue: {
-    color: colors.accent,
-    ...typography.amount,
-    fontSize: 14,
   },
 });

@@ -1,13 +1,14 @@
 import React from 'react';
-import { View, Text, StyleSheet, ViewStyle } from 'react-native';
+import { View, StyleSheet, ViewStyle } from 'react-native';
 import { GlassView } from './GlassView';
-import { colors, typography, radius, spacing } from '../../theme/theme';
+import { Text } from './Text';
+import { useTheme } from '../../contexts/ThemeContext';
+import { spacing, radii } from '../../theme';
 
 interface MetricCardProps {
   label: string;
   value: string;
   subLabel?: string;
-  /** Optional icon or emoji */
   icon?: string;
   style?: ViewStyle;
   accessibilityLabel?: string;
@@ -21,19 +22,28 @@ export const MetricCard: React.FC<MetricCardProps> = ({
   style,
   accessibilityLabel,
 }) => {
+  const { colors } = useTheme();
+
   return (
     <GlassView
       style={[styles.card, style]}
-      borderRadius={radius[16]}
+      borderRadius={radii.lg}
+      elevation={1}
       accessible
       accessibilityLabel={accessibilityLabel ?? `${label}: ${value}`}
     >
       <View style={styles.content}>
         {icon ? <Text style={styles.icon}>{icon}</Text> : null}
-        <Text style={styles.label} numberOfLines={1}>{label}</Text>
-        <Text style={styles.value} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+        <Text variant="caption" color={colors.secondaryText} numberOfLines={1}>
+          {label}
+        </Text>
+        <Text variant="amount" weight="700" color={colors.primaryText} numberOfLines={1} adjustsFontSizeToFit>
+          {value}
+        </Text>
         {subLabel ? (
-          <Text style={styles.subLabel} numberOfLines={1}>{subLabel}</Text>
+          <Text variant="caption" color={colors.mutedText} numberOfLines={1}>
+            {subLabel}
+          </Text>
         ) : null}
       </View>
     </GlassView>
@@ -42,33 +52,15 @@ export const MetricCard: React.FC<MetricCardProps> = ({
 
 const styles = StyleSheet.create({
   card: {
-    padding: spacing[16],
+    padding: spacing.md,
     flex: 1,
-    minHeight: 90,
+    minHeight: 85,
   },
   content: {
-    gap: 2,
+    gap: 3,
   },
   icon: {
     fontSize: 18,
-    marginBottom: spacing[4],
-  },
-  label: {
-    fontSize: typography.size.xs,
-    fontWeight: typography.weight.medium,
-    color: colors.mutedText,
-    letterSpacing: 0.3,
-    textTransform: 'uppercase',
-  },
-  value: {
-    fontSize: typography.size.xl,
-    fontWeight: typography.weight.bold,
-    color: colors.accent,
-    marginTop: 2,
-  },
-  subLabel: {
-    fontSize: typography.size.xs,
-    color: colors.mutedText,
-    marginTop: 2,
+    marginBottom: spacing.xs,
   },
 });

@@ -1,46 +1,85 @@
 import React from 'react';
-import { Stack, useRouter, useSegments } from 'expo-router';
+import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { SessionProvider, useSession } from '../src/contexts/SessionContext';
+import { SessionProvider } from '../src/contexts/SessionContext';
 import { SyncProvider } from '../src/contexts/SyncContext';
 import { ThemeProvider, useTheme } from '../src/contexts/ThemeContext';
-import { View, StyleSheet, ActivityIndicator } from 'react-native';
-import { Text } from '../src/components/ui/Text';
-import { colors } from '../src/theme/theme';
 
 function RootNavigation() {
-  const segments = useSegments();
-  const router = useRouter();
-  const { colors: themeColors } = useTheme();
-
-
-
+  const { colors, isDark } = useTheme();
 
   return (
-    <Stack
-      screenOptions={{
-        headerShown: false,
-        contentStyle: { backgroundColor: themeColors.background },
-      }}
-    >
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen
-        name="modals/quick-add"
-        options={{
-          presentation: 'modal',
-          title: 'Quick Add',
+    <>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{
           headerShown: false,
+          contentStyle: { backgroundColor: colors.background },
+          animation: 'fade_from_bottom',
         }}
-      />
-      <Stack.Screen
-        name="modals/expense-details"
-        options={{
-          presentation: 'modal',
-          title: 'Expense Details',
-          headerShown: false,
-        }}
-      />
-    </Stack>
+      >
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="modals/quick-add"
+          options={{
+            presentation: 'modal',
+            title: 'Quick Add',
+            headerShown: false,
+          }}
+        />
+        <Stack.Screen
+          name="modals/expense-details"
+          options={{
+            presentation: 'modal',
+            title: 'Expense Details',
+            headerShown: false,
+          }}
+        />
+        <Stack.Screen
+          name="modals/trend-expanded"
+          options={{
+            presentation: 'modal',
+            title: 'Spending Trend',
+            headerShown: false,
+          }}
+        />
+        <Stack.Screen
+          name="appearance"
+          options={{
+            presentation: 'card',
+            headerShown: false,
+          }}
+        />
+        <Stack.Screen
+          name="budget"
+          options={{
+            presentation: 'card',
+            headerShown: false,
+          }}
+        />
+        <Stack.Screen
+          name="calendar"
+          options={{
+            presentation: 'card',
+            headerShown: false,
+          }}
+        />
+        <Stack.Screen
+          name="recurring"
+          options={{
+            presentation: 'card',
+            headerShown: false,
+          }}
+        />
+        <Stack.Screen
+          name="manage-categories"
+          options={{
+            presentation: 'card',
+            headerShown: false,
+          }}
+        />
+      </Stack>
+    </>
   );
 }
 
@@ -49,22 +88,9 @@ export default function RootLayout() {
     <ThemeProvider>
       <SessionProvider>
         <SyncProvider>
-          <StatusBar style="auto" />
           <RootNavigation />
         </SyncProvider>
       </SessionProvider>
     </ThemeProvider>
   );
 }
-
-const styles = StyleSheet.create({
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-});
-
-
-
-

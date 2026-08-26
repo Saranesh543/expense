@@ -1,21 +1,22 @@
-import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import {
   Modal,
   View,
-  Text,
   TextInput,
-  Pressable,
+  TouchableOpacity,
   StyleSheet,
   Animated,
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
-  Alert
+  Alert,
 } from 'react-native';
 import { GlassView } from './GlassView';
-import { colors, spacing, typography, radii, motion } from '../../../src/theme/theme';
+import { Text } from './Text';
+import { spacing, radii, motion } from '../../theme';
 import { CategoryRepository } from '../../lib/repositories/CategoryRepository';
 import { useSession } from '../../contexts/SessionContext';
+import { useTheme } from '../../contexts/ThemeContext';
 import { LocalCategory } from '../../types/database';
 
 type Props = {
@@ -26,10 +27,17 @@ type Props = {
   onSaved: () => void;
 };
 
-export function CategoryDetailsSheet({ visible, categoryToEdit, activeCategories, onClose, onSaved }: Props) {
+export function CategoryDetailsSheet({
+  visible,
+  categoryToEdit,
+  activeCategories,
+  onClose,
+  onSaved,
+}: Props) {
+  const { colors, isDark } = useTheme();
   const [name, setName] = useState('');
   const [icon, setIcon] = useState('');
-  
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { userId } = useSession();
@@ -52,8 +60,8 @@ export function CategoryDetailsSheet({ visible, categoryToEdit, activeCategories
         duration: motion.base,
         useNativeDriver: false,
       }).start();
-      
-      const t = setTimeout(() => nameInputRef.current?.focus(), 80);
+
+      const t = setTimeout(() => nameInputRef.current?.focus(), 100);
       return () => clearTimeout(t);
     } else {
       translateY.setValue(400);
@@ -74,7 +82,6 @@ export function CategoryDetailsSheet({ visible, categoryToEdit, activeCategories
       return;
     }
 
-    // Check for duplicates
     const isDuplicate = activeCategories.some(
       c => c.name.toLowerCase() === trimmedName.toLowerCase() && c.id !== categoryToEdit?.id
     );
@@ -85,6 +92,7 @@ export function CategoryDetailsSheet({ visible, categoryToEdit, activeCategories
 
     setSaving(true);
     try {
+      if (!userId) return;
       const catRepo = new CategoryRepository(userId);
       if (categoryToEdit) {
         catRepo.updateCustomCategory(categoryToEdit.id, trimmedName, icon.trim() || undefined);
@@ -101,15 +109,15 @@ export function CategoryDetailsSheet({ visible, categoryToEdit, activeCategories
   }, [name, icon, categoryToEdit, activeCategories, onSaved, onClose, userId]);
 
   const handleDelete = useCallback(() => {
-    if (!categoryToEdit) return;
+    if (!categoryToEdit || !userId) return;
     Alert.alert(
-      "Archive Category",
-      "Are you sure you want to archive this category? Existing expenses will be preserved.",
+      'Archive Category',
+      'Are you sure you want to archive this category? Existing expenses will be preserved.',
       [
-        { text: "Cancel", style: "cancel" },
-        { 
-          text: "Archive", 
-          style: "destructive",
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Archive',
+          style: 'destructive',
           onPress: () => {
             try {
               const catRepo = new CategoryRepository(userId);
@@ -119,80 +127,137 @@ export function CategoryDetailsSheet({ visible, categoryToEdit, activeCategories
             } catch (e: any) {
               setError(e.message || 'Could not archive category.');
             }
-          }
-        }
+          },
+        },
       ]
     );
   }, [categoryToEdit, onSaved, onClose, userId]);
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={handleClose}>
-      <Pressable style={styles.scrim} onPress={handleClose} />
+      <TouchableOpacity style={styles.scrim} activeOpacity={1} onPress={handleClose} />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.sheetWrap}
         pointerEvents="box-none"
       >
         <Animated.View style={{ transform: [{ translateY }] }}>
-          <GlassView variant="strong" radius={radii.xl} intensity={40} style={styles.sheet}>
-            <View style={styles.handle} />
+          <GlassView
+            style={[
+              styles.sheet,
+              {
+                backgroundColor: colors.surfaceElevated,
+                borderColor: colors.borderSubtle,
+              },
+            ]}
+            borderRadius={radii.xxl}
+            elevation={3}
+          >
+            <View style={[styles.handle, { backgroundColor: colors.borderSubtle }]} />
 
-            <Text style={styles.title}>{categoryToEdit ? 'Edit Category' : 'New Category'}</Text>
+            <Text variant="h2" color={colors.primaryText} style={{ marginBottom: spacing.lg }}>
+              {categoryToEdit ? 'Edit Category' : 'New Category'}
+            </Text>
 
-            <Text style={styles.sectionLabel}>Name</Text>
+            <Text variant="label" color={colors.secondaryText} style={styles.sectionLabel}>
+              CATEGORY NAME
+            </Text>
             <TextInput
               ref={nameInputRef}
               value={name}
               onChangeText={setName}
               placeholder="e.g. Subscriptions"
               placeholderTextColor={colors.mutedText}
-              style={styles.input}
+              style={[
+                styles.input,
+                {
+                  color: colors.primaryText,
+                  backgroundColor: colors.surface,
+                  borderColor: colors.borderSubtle,
+                },
+              ]}
               maxLength={30}
             />
 
-            <Text style={styles.sectionLabel}>Icon (Emoji)</Text>
+            <Text variant="label" color={colors.secondaryText} style={styles.sectionLabel}>
+              EMOJI ICON
+            </Text>
             <TextInput
               value={icon}
               onChangeText={setIcon}
               placeholder="e.g. 🍿"
               placeholderTextColor={colors.mutedText}
-              style={styles.input}
+              style={[
+                styles.input,
+                {
+                  color: colors.primaryText,
+                  backgroundColor: colors.surface,
+                  borderColor: colors.borderSubtle,
+                },
+              ]}
               maxLength={5}
             />
 
-            {error ? <Text style={styles.errorText}>{error}</Text> : null}
+            {error ? (
+              <Text variant="caption" color={colors.danger} style={{ marginTop: spacing.sm }}>
+                {error}
+              </Text>
+            ) : null}
 
             <View style={styles.actionsRow}>
-              <Pressable onPress={handleClose} style={styles.cancelButton}>
-                <Text style={styles.cancelButtonText}>Cancel</Text>
-              </Pressable>
-              <Pressable
+              <TouchableOpacity
+                onPress={handleClose}
+                style={[
+                  styles.cancelButton,
+                  {
+                    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : colors.surfaceSecondary,
+                    borderColor: colors.borderSubtle,
+                  },
+                ]}
+                activeOpacity={0.8}
+              >
+                <Text variant="body" weight="600" color={colors.secondaryText}>
+                  Cancel
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
                 onPress={handleSave}
                 disabled={saving}
-                style={({ pressed }) => [
+                style={[
                   styles.saveButton,
-                  pressed && { opacity: 0.85 },
-                  saving && { opacity: 0.6 },
+                  {
+                    backgroundColor: colors.accent,
+                    opacity: saving ? 0.7 : 1,
+                  },
                 ]}
+                activeOpacity={0.8}
               >
                 {saving ? (
-                  <ActivityIndicator color="#1A1509" />
+                  <ActivityIndicator color={colors.textOnAccent} />
                 ) : (
-                  <Text style={styles.saveButtonText}>Save</Text>
+                  <Text variant="body" weight="700" color={colors.textOnAccent}>
+                    Save
+                  </Text>
                 )}
-              </Pressable>
+              </TouchableOpacity>
             </View>
 
             {categoryToEdit && (
-              <Pressable
+              <TouchableOpacity
                 onPress={handleDelete}
-                style={({ pressed }) => [
+                style={[
                   styles.deleteButton,
-                  pressed && { opacity: 0.85 },
+                  {
+                    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                    borderColor: 'rgba(239, 68, 68, 0.3)',
+                  },
                 ]}
+                activeOpacity={0.8}
               >
-                <Text style={styles.deleteButtonText}>Archive category</Text>
-              </Pressable>
+                <Text variant="body" weight="600" color={colors.danger}>
+                  Archive Category
+                </Text>
+              </TouchableOpacity>
             )}
           </GlassView>
         </Animated.View>
@@ -203,52 +268,40 @@ export function CategoryDetailsSheet({ visible, categoryToEdit, activeCategories
 
 const styles = StyleSheet.create({
   scrim: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.6)',
   },
   sheetWrap: {
     flex: 1,
     justifyContent: 'flex-end',
   },
   sheet: {
-    paddingHorizontal: spacing.xl,
+    paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
     paddingBottom: spacing.xxl,
+    borderTopLeftRadius: radii.xxl,
+    borderTopRightRadius: radii.xxl,
+    borderWidth: 1,
   },
   handle: {
     width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: colors.glassBorder,
     alignSelf: 'center',
     marginBottom: spacing.lg,
   },
-  title: {
-    color: colors.accent,
-    ...typography.title,
-    marginBottom: spacing.xl,
-  },
   sectionLabel: {
-    color: colors.mutedText,
-    ...typography.label,
-    marginBottom: spacing.sm,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    marginBottom: spacing.xs,
     marginTop: spacing.md,
   },
   input: {
-    color: colors.accent,
-    ...typography.body,
-    backgroundColor: colors.glassFill,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
     borderRadius: radii.md,
+    borderWidth: 1,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
-    minHeight: 48,
-  },
-  errorText: {
-    color: colors.danger,
-    ...typography.caption,
-    marginTop: spacing.md,
+    fontSize: 16,
   },
   actionsRow: {
     flexDirection: 'row',
@@ -257,43 +310,25 @@ const styles = StyleSheet.create({
   },
   cancelButton: {
     flex: 1,
-    backgroundColor: 'rgba(255,255,255,0.1)',
     borderRadius: radii.lg,
-    minHeight: 52,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  cancelButtonText: {
-    color: colors.accent,
-    fontSize: 16,
-    fontWeight: '600',
+    borderWidth: 1,
   },
   saveButton: {
     flex: 1,
-    backgroundColor: colors.accent,
     borderRadius: radii.lg,
-    minHeight: 52,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  saveButtonText: {
-    color: '#1A1509',
-    fontSize: 16,
-    fontWeight: '600',
-  },
   deleteButton: {
-    backgroundColor: 'rgba(255,59,48,0.1)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,59,48,0.3)',
     borderRadius: radii.lg,
-    minHeight: 52,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: spacing.md,
-  },
-  deleteButtonText: {
-    color: '#ff453a',
-    fontSize: 16,
-    fontWeight: '600',
+    borderWidth: 1,
   },
 });

@@ -1,5 +1,16 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, KeyboardAvoidingView, Platform, Modal, Alert, ActivityIndicator } from 'react-native';
+import {
+  View,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  TextInput,
+  KeyboardAvoidingView,
+  Platform,
+  Modal,
+  Alert,
+  ActivityIndicator,
+} from 'react-native';
 import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,10 +21,12 @@ import { useSession } from '../src/contexts/SessionContext';
 import { RecurringExpenseRepository } from '../src/lib/repositories/RecurringExpenseRepository';
 import { CategoryRepository } from '../src/lib/repositories/CategoryRepository';
 import { LocalCategory } from '../src/types/database';
-import { parseInputToPaise, formatPaiseToRupees } from '../src/lib/utils/money';
+import { parseInputToPaise } from '../src/lib/utils/money';
 
-import { spacing, typography, radii } from '../src/theme/theme';
+import { spacing, radii, shadows } from '../src/theme';
 import { GlassView } from '../src/components/ui/GlassView';
+import { Text } from '../src/components/ui/Text';
+import { AmbientBackground } from '../src/components/ui/AmbientBackground';
 
 type Frequency = 'daily' | 'weekly' | 'monthly' | 'yearly';
 const FREQUENCIES: { label: string; value: Frequency }[] = [
@@ -24,8 +37,7 @@ const FREQUENCIES: { label: string; value: Frequency }[] = [
 ];
 
 export default function ManageRecurringScreen() {
-  const { colors } = useTheme();
-  const styles = React.useMemo(() => getStyles(colors), [colors]);
+  const { colors, isDark } = useTheme();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { userId } = useSession();
@@ -37,17 +49,14 @@ export default function ManageRecurringScreen() {
   const [frequency, setFrequency] = useState<Frequency>('monthly');
   const [startDate, setStartDate] = useState(new Date());
   const [note, setNote] = useState('');
-  
+
   const [categories, setCategories] = useState<LocalCategory[]>([]);
   const [showCategoryPicker, setShowCategoryPicker] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    loadData();
-  }, [id, userId]);
-
   const loadData = useCallback(() => {
+    if (!userId) return;
     const catRepo = new CategoryRepository(userId);
     const allCats = [...catRepo.listSystemCategories(), ...catRepo.listUserCategories()];
     setCategories(allCats);
@@ -64,11 +73,15 @@ export default function ManageRecurringScreen() {
         setNote(expense.note || '');
       }
     }
-  }, [id, userId, isEditing]);
+  }, [id, userId, isEditing, selectedCategoryId]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   const handleSave = () => {
     if (!selectedCategoryId) return Alert.alert('Error', 'Please select a category');
-    
+
     let amountPaise = 0;
     try {
       amountPaise = parseInputToPaise(amountText);
@@ -79,15 +92,10 @@ export default function ManageRecurringScreen() {
 
     setSaving(true);
     try {
+      if (!userId) return;
       const repo = new RecurringExpenseRepository(userId);
-      
+
       if (isEditing && id) {
-        // Find existing to know if we need to adjust next_occurrence based on start_date
-        const existing = repo.getRecurringExpense(id);
-        let nextOccurrence = existing?.next_occurrence || startDate.toISOString();
-        
-        // If start date changed and is in the future relative to old next_occurrence, reset it.
-        // For simplicity, just update the rule
         repo.updateRecurringExpense(id, {
           amount: amountPaise,
           currency: 'INR',
@@ -107,8 +115,12 @@ export default function ManageRecurringScreen() {
           note: note.trim() || null,
         });
       }
-      
-      (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
+
+      if (router.canGoBack()) {
+        router.back();
+      } else {
+        router.replace('/(tabs)/settings');
+      }
     } catch (e) {
       Alert.alert('Error', 'Failed to save recurring expense');
       setSaving(false);
@@ -116,339 +128,440 @@ export default function ManageRecurringScreen() {
   };
 
   const handleDelete = () => {
-    if (!id) return;
+    if (!id || !userId) return;
     Alert.alert(
       'Delete Recurring Expense',
-      'Are you sure you want to delete this? It will stop generating future expenses.',
+      'Are you sure you want to delete this subscription? It will cease tracking future renewal dates.',
       [
         { text: 'Cancel', style: 'cancel' },
-        { 
-          text: 'Delete', 
+        {
+          text: 'Delete',
           style: 'destructive',
           onPress: () => {
             try {
               const repo = new RecurringExpenseRepository(userId);
               repo.deleteRecurringExpense(id);
-              (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
+              if (router.canGoBack()) {
+                router.back();
+              } else {
+                router.replace('/(tabs)/settings');
+              }
             } catch (e) {
               Alert.alert('Error', 'Failed to delete');
             }
-          }
-        }
+          },
+        },
       ]
     );
+  };
+
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(tabs)/settings');
+    }
   };
 
   const selectedCategory = categories.find(c => c.id === selectedCategoryId);
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <Stack.Screen options={{ headerShown: false }} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={styles.header}>
-          <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))} style={styles.backBtn} hitSlop={10}>
-            <Ionicons name="arrow-back" size={24} color={colors.accent} />
-          </Pressable>
-          <Text style={styles.title}>{isEditing ? 'Edit Recurring' : 'New Recurring'}</Text>
-        </View>
-
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Text style={styles.amountLabel}>Amount</Text>
-          <View style={styles.amountRow}>
-            <Text style={styles.currencySign}>₹</Text>
-            <TextInput
-              value={amountText}
-              onChangeText={setAmountText}
-              keyboardType="decimal-pad"
-              placeholder="0.00"
-              placeholderTextColor={colors.mutedText}
-              style={styles.amountInput}
-              returnKeyType="done"
-            />
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <AmbientBackground />
+      <SafeAreaView style={styles.safe} edges={['top']}>
+        <Stack.Screen options={{ headerShown: false }} />
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          {/* Header */}
+          <View style={styles.header}>
+            <TouchableOpacity
+              onPress={handleBack}
+              style={[styles.backBtn, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.06)' : colors.surfaceSecondary }]}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+            >
+              <Ionicons name="arrow-back" size={20} color={colors.primaryText} />
+            </TouchableOpacity>
+            <View>
+              <Text variant="h2" color={colors.primaryText}>
+                {isEditing ? 'Edit Subscription' : 'New Subscription'}
+              </Text>
+              <Text variant="caption" color={colors.secondaryText}>
+                Set recurring expense cadence & details
+              </Text>
+            </View>
           </View>
 
-          <Text style={styles.sectionLabel}>Frequency</Text>
-          <View style={styles.frequencyRow}>
-            {FREQUENCIES.map(freq => (
-              <Pressable
-                key={freq.value}
-                style={[styles.freqBtn, frequency === freq.value && styles.freqBtnActive]}
-                onPress={() => setFrequency(freq.value)}
-              >
-                <Text style={[styles.freqBtnText, frequency === freq.value && styles.freqBtnTextActive]}>
-                  {freq.label}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-
-          <Text style={styles.sectionLabel}>Category</Text>
-          <Pressable style={styles.selectorBtn} onPress={() => setShowCategoryPicker(true)}>
-            <View style={styles.selectorIconContainer}>
-              <Text style={styles.selectorIconText}>{selectedCategory?.icon || '📁'}</Text>
-            </View>
-            <Text style={styles.selectorText}>{selectedCategory?.name || 'Select Category'}</Text>
-            <Ionicons name="chevron-forward" size={20} color={colors.mutedText} />
-          </Pressable>
-
-          <Text style={styles.sectionLabel}>Start Date</Text>
-          <Pressable style={styles.selectorBtn} onPress={() => setShowDatePicker(true)}>
-            <View style={styles.selectorIconContainer}>
-              <Text style={styles.selectorIconText}>📅</Text>
-            </View>
-            <Text style={styles.selectorText}>
-              {startDate.toDateString() === new Date().toDateString() ? 'Today' : startDate.toLocaleDateString()}
+          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+            {/* Amount input */}
+            <Text variant="label" color={colors.secondaryText} style={styles.sectionLabel}>
+              RECURRING AMOUNT
             </Text>
-            <Ionicons name="chevron-forward" size={20} color={colors.mutedText} />
-          </Pressable>
+            <View style={[styles.amountRow, { borderBottomColor: colors.borderSubtle }]}>
+              <Text variant="heroAmount" color={colors.accent} style={{ marginRight: 6 }}>
+                ₹
+              </Text>
+              <TextInput
+                value={amountText}
+                onChangeText={setAmountText}
+                keyboardType="decimal-pad"
+                placeholder="0.00"
+                placeholderTextColor={colors.mutedText}
+                style={[styles.amountInput, { color: colors.primaryText }]}
+                returnKeyType="done"
+              />
+            </View>
 
-          {showDatePicker && (
-            <DateTimePicker
-              value={startDate}
-              mode="date"
-              display="default"
-              onChange={(event, date) => {
-                if (Platform.OS !== 'ios') setShowDatePicker(false);
-                if (date) setStartDate(date);
-              }}
+            {/* Frequency Selection */}
+            <Text variant="label" color={colors.secondaryText} style={styles.sectionLabel}>
+              RENEWAL FREQUENCY
+            </Text>
+            <View style={styles.frequencyRow}>
+              {FREQUENCIES.map(freq => {
+                const isSelected = frequency === freq.value;
+                return (
+                  <TouchableOpacity
+                    key={freq.value}
+                    style={[
+                      styles.freqBtn,
+                      {
+                        backgroundColor: isSelected
+                          ? colors.accent
+                          : isDark
+                          ? 'rgba(255, 255, 255, 0.05)'
+                          : colors.surfaceSecondary,
+                        borderColor: isSelected ? colors.accent : colors.borderSubtle,
+                      },
+                    ]}
+                    onPress={() => setFrequency(freq.value)}
+                    activeOpacity={0.8}
+                  >
+                    <Text
+                      variant="caption"
+                      weight={isSelected ? '700' : '500'}
+                      color={isSelected ? colors.textOnAccent : colors.secondaryText}
+                    >
+                      {freq.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {/* Category Selector */}
+            <Text variant="label" color={colors.secondaryText} style={styles.sectionLabel}>
+              CATEGORY
+            </Text>
+            <TouchableOpacity
+              style={[
+                styles.selectorBtn,
+                { backgroundColor: colors.surface, borderColor: colors.borderSubtle },
+              ]}
+              onPress={() => setShowCategoryPicker(true)}
+              activeOpacity={0.7}
+            >
+              <View style={styles.selectorLeft}>
+                <View style={[styles.iconBox, { backgroundColor: colors.accentSoft }]}>
+                  <Text style={{ fontSize: 18 }}>{selectedCategory?.icon || '📁'}</Text>
+                </View>
+                <Text variant="body" weight="600" color={colors.primaryText}>
+                  {selectedCategory?.name || 'Select Category'}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.mutedText} />
+            </TouchableOpacity>
+
+            {/* Start Date */}
+            <Text variant="label" color={colors.secondaryText} style={styles.sectionLabel}>
+              START / NEXT DUE DATE
+            </Text>
+            <TouchableOpacity
+              style={[
+                styles.selectorBtn,
+                { backgroundColor: colors.surface, borderColor: colors.borderSubtle },
+              ]}
+              onPress={() => setShowDatePicker(true)}
+              activeOpacity={0.7}
+            >
+              <View style={styles.selectorLeft}>
+                <View style={[styles.iconBox, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.05)' : colors.surfaceSecondary }]}>
+                  <Ionicons name="calendar-outline" size={18} color={colors.accent} />
+                </View>
+                <Text variant="body" weight="600" color={colors.primaryText}>
+                  {startDate.toDateString() === new Date().toDateString()
+                    ? 'Today'
+                    : startDate.toLocaleDateString('en-US', {
+                        weekday: 'short',
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                      })}
+                </Text>
+              </View>
+              <Ionicons name="calendar" size={18} color={colors.mutedText} />
+            </TouchableOpacity>
+
+            {showDatePicker && (
+              <DateTimePicker
+                value={startDate}
+                mode="date"
+                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                onChange={(event, date) => {
+                  setShowDatePicker(Platform.OS === 'ios');
+                  if (date) setStartDate(date);
+                }}
+              />
+            )}
+
+            {/* Note */}
+            <Text variant="label" color={colors.secondaryText} style={styles.sectionLabel}>
+              DESCRIPTION / NOTE
+            </Text>
+            <TextInput
+              value={note}
+              onChangeText={setNote}
+              placeholder="e.g. Netflix Premium Family Plan"
+              placeholderTextColor={colors.mutedText}
+              style={[
+                styles.noteInput,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.borderSubtle,
+                  color: colors.primaryText,
+                },
+              ]}
+              maxLength={100}
             />
-          )}
 
-          <Text style={styles.sectionLabel}>Note (optional)</Text>
-          <TextInput
-            value={note}
-            onChangeText={setNote}
-            placeholder="e.g. Rent for apartment"
-            placeholderTextColor={colors.mutedText}
-            style={styles.noteInput}
-            multiline
-            maxLength={140}
-          />
+            {/* Actions */}
+            <TouchableOpacity
+              style={[
+                styles.saveBtn,
+                {
+                  backgroundColor: colors.accent,
+                  shadowColor: colors.accent,
+                  opacity: saving ? 0.7 : 1,
+                },
+                shadows.glow(colors.accentGlow),
+              ]}
+              onPress={handleSave}
+              disabled={saving}
+              activeOpacity={0.88}
+            >
+              {saving ? (
+                <ActivityIndicator color={colors.textOnAccent} />
+              ) : (
+                <Text variant="body" weight="700" color={colors.textOnAccent}>
+                  {isEditing ? 'Save Changes' : 'Create Subscription'}
+                </Text>
+              )}
+            </TouchableOpacity>
 
-          <Pressable
-            onPress={handleSave}
-            disabled={saving}
-            style={({ pressed }) => [
-              styles.saveBtn,
-              pressed && { opacity: 0.85 },
-              saving && { opacity: 0.6 },
+            {isEditing && (
+              <TouchableOpacity
+                style={[
+                  styles.deleteBtn,
+                  {
+                    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                    borderColor: 'rgba(239, 68, 68, 0.3)',
+                  },
+                ]}
+                onPress={handleDelete}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="trash-outline" size={18} color={colors.danger} style={{ marginRight: 6 }} />
+                <Text variant="body" weight="600" color={colors.danger}>
+                  Cancel Subscription
+                </Text>
+              </TouchableOpacity>
+            )}
+
+            <View style={{ height: 60 }} />
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+
+      {/* Category picker modal */}
+      <Modal visible={showCategoryPicker} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <GlassView
+            style={[
+              styles.modalSheet,
+              {
+                backgroundColor: colors.surfaceElevated,
+                borderColor: colors.borderSubtle,
+              },
             ]}
+            borderRadius={radii.xxl}
+            elevation={3}
           >
-            {saving ? <ActivityIndicator color="#1A1509" /> : <Text style={styles.saveBtnText}>Save</Text>}
-          </Pressable>
-
-          {isEditing && (
-            <Pressable onPress={handleDelete} style={styles.deleteBtn}>
-              <Text style={styles.deleteBtnText}>Delete Recurring Expense</Text>
-            </Pressable>
-          )}
-        </ScrollView>
-      </KeyboardAvoidingView>
-
-      {/* Category Picker Modal */}
-      <Modal visible={showCategoryPicker} animationType="slide" transparent onRequestClose={() => setShowCategoryPicker(false)}>
-        <Pressable style={styles.scrim} onPress={() => setShowCategoryPicker(false)} />
-        <View style={styles.sheetWrap} pointerEvents="box-none">
-          <GlassView variant="strong" radius={radii.xl} intensity={100} style={styles.sheet}>
-            <View style={styles.handle} />
-            <Text style={styles.sheetTitle}>Select Category</Text>
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
-              {categories.map(c => (
-                <Pressable
-                  key={c.id}
-                  style={[styles.categoryRow, c.id === selectedCategoryId && { backgroundColor: 'rgba(255,255,255,0.1)' }]}
+            <View style={styles.modalHeader}>
+              <Text variant="h2" color={colors.primaryText}>
+                Select Category
+              </Text>
+              <TouchableOpacity onPress={() => setShowCategoryPicker(false)} hitSlop={8}>
+                <Ionicons name="close" size={22} color={colors.mutedText} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {categories.map(cat => (
+                <TouchableOpacity
+                  key={cat.id}
+                  style={[
+                    styles.modalCatRow,
+                    {
+                      backgroundColor:
+                        selectedCategoryId === cat.id ? colors.accentSoft : 'transparent',
+                    },
+                  ]}
                   onPress={() => {
-                    setSelectedCategoryId(c.id);
+                    setSelectedCategoryId(cat.id);
                     setShowCategoryPicker(false);
                   }}
                 >
-                  <View style={{ width: 44, alignItems: 'center' }}>
-                    <Text style={{ fontSize: 26 }}>{c.icon || '📁'}</Text>
-                  </View>
-                  <Text style={{ color: colors.accent, fontSize: 16, flex: 1 }}>{c.name}</Text>
-                  {c.id === selectedCategoryId && <Ionicons name="checkmark" size={20} color={colors.accent} />}
-                </Pressable>
+                  <Text style={{ fontSize: 20, marginRight: spacing.md }}>{cat.icon || '📁'}</Text>
+                  <Text
+                    variant="body"
+                    weight={selectedCategoryId === cat.id ? '700' : '500'}
+                    color={selectedCategoryId === cat.id ? colors.accent : colors.primaryText}
+                  >
+                    {cat.name}
+                  </Text>
+                </TouchableOpacity>
               ))}
             </ScrollView>
           </GlassView>
         </View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 
-const getStyles = (colors: any) => StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  safe: {
+    flex: 1,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.md,
-    marginBottom: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    marginBottom: spacing.lg,
   },
   backBtn: {
-    marginRight: spacing.lg,
-  },
-  title: {
-    color: colors.accent,
-    ...typography.display,
-    fontSize: 24,
+    width: 38,
+    height: 38,
+    borderRadius: radii.md,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: spacing.md,
   },
   content: {
-    paddingHorizontal: spacing.xl,
-    paddingBottom: spacing.xxxl * 2,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: 60,
   },
-  amountLabel: {
-    color: colors.mutedText,
-    ...typography.label,
+  sectionLabel: {
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
     marginBottom: spacing.xs,
-    textAlign: 'center',
+    marginTop: spacing.md,
   },
   amountRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.xl,
-  },
-  currencySign: {
-    color: colors.accent,
-    fontSize: 44,
-    fontWeight: '600',
-    marginRight: spacing.sm,
+    borderBottomWidth: 1,
+    paddingBottom: spacing.xs,
+    marginBottom: spacing.sm,
   },
   amountInput: {
-    color: colors.accent,
-    fontSize: 56,
+    fontSize: 42,
     fontWeight: '700',
-    letterSpacing: -1,
-    padding: 0,
-    minWidth: 100,
-  },
-  sectionLabel: {
-    color: colors.mutedText,
-    ...typography.label,
-    marginBottom: spacing.sm,
-    marginTop: spacing.md,
+    flex: 1,
   },
   frequencyRow: {
     flexDirection: 'row',
-    backgroundColor: colors.glassFill,
-    borderRadius: radii.md,
-    padding: 4,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
+    gap: spacing.sm,
     marginBottom: spacing.sm,
   },
   freqBtn: {
     flex: 1,
     paddingVertical: spacing.sm,
     alignItems: 'center',
-    borderRadius: radii.sm - 2,
-  },
-  freqBtnActive: {
-    backgroundColor: colors.glassBorder,
-  },
-  freqBtnText: {
-    color: colors.mutedText,
-    ...typography.label,
-  },
-  freqBtnTextActive: {
-    color: colors.accent,
+    justifyContent: 'center',
+    borderRadius: radii.pill,
+    borderWidth: 1,
   },
   selectorBtn: {
-    backgroundColor: colors.glassFill,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: spacing.md,
+    borderRadius: radii.lg,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
-    minHeight: 52,
+    marginBottom: spacing.sm,
+  },
+  selectorLeft: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  selectorIconContainer: {
-    width: 32,
-    alignItems: 'flex-start',
+  iconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: radii.md,
+    alignItems: 'center',
     justifyContent: 'center',
-  },
-  selectorIconText: {
-    fontSize: 24,
-  },
-  selectorText: {
-    color: colors.accent,
-    ...typography.body,
-    flex: 1,
+    marginRight: spacing.md,
   },
   noteInput: {
-    color: colors.accent,
-    ...typography.body,
-    backgroundColor: colors.glassFill,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
     borderRadius: radii.md,
+    borderWidth: 1,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
-    minHeight: 80,
-    textAlignVertical: 'top',
-  },
-  saveBtn: {
-    backgroundColor: colors.accent,
-    borderRadius: radii.lg,
-    minHeight: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: spacing.xl,
-  },
-  saveBtnText: {
-    color: '#1A1509',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  deleteBtn: {
-    marginTop: spacing.lg,
-    paddingVertical: spacing.md,
-    alignItems: 'center',
-  },
-  deleteBtnText: {
-    color: colors.danger,
-    ...typography.label,
-    fontSize: 16,
-  },
-  scrim: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-  },
-  sheetWrap: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: colors.surface || '#121212',
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.md,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    maxHeight: '80%',
-  },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: colors.glassBorder,
-    alignSelf: 'center',
-    marginBottom: spacing.lg,
-  },
-  sheetTitle: {
-    color: colors.accent,
-    fontSize: 18,
-    fontWeight: '600',
-    textAlign: 'center',
+    fontSize: 15,
     marginBottom: spacing.xl,
   },
-  categoryRow: {
+  saveBtn: {
+    height: 52,
+    borderRadius: radii.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: spacing.sm,
+  },
+  deleteBtn: {
+    flexDirection: 'row',
+    height: 50,
+    borderRadius: radii.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: spacing.md,
+    borderWidth: 1,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    maxHeight: '60%',
+    padding: spacing.lg,
+    borderTopLeftRadius: radii.xxl,
+    borderTopRightRadius: radii.xxl,
+    borderWidth: 1,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.md,
+  },
+  modalCatRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.sm,
+    padding: spacing.md,
     borderRadius: radii.md,
+    marginBottom: 4,
   },
 });

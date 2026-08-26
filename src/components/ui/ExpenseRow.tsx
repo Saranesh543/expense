@@ -1,25 +1,28 @@
 import React from 'react';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import { Text } from './Text';
-import { typography, radii, spacing } from '../../theme/theme';
+import { typography, radii, spacing } from '../../theme';
 import { LocalExpense, LocalCategory } from '../../types/database';
 import { formatPaiseToRupees } from '../../lib/utils/money';
 import { useTheme } from '../../contexts/ThemeContext';
 
 const CATEGORY_COLORS: Record<string, string> = {
-  food: '#F0A83A',
-  transport: '#D94B4B',
-  entertainment: '#9C27B0',
-  shopping: '#E91E63',
-  bills: '#FFC107',
-  health: '#4CAF50',
+  food: '#F59E0B',
+  transport: '#3B82F6',
+  entertainment: '#A855F7',
+  shopping: '#EC4899',
+  bills: '#EF4444',
+  health: '#10B981',
+  groceries: '#10B981',
+  utilities: '#6366F1',
 };
 
 function getCategoryColor(name: string): string {
-  return CATEGORY_COLORS[name.toLowerCase()] ?? '#6B6B6B';
+  return CATEGORY_COLORS[name.toLowerCase()] ?? '#6B7280';
 }
 
 function formatRelativeDate(isoDate: string): string {
+  if (!isoDate) return '';
   const now = new Date();
   const d = new Date(isoDate);
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -46,7 +49,7 @@ export const ExpenseRow: React.FC<ExpenseRowProps> = ({
   isLast = false,
 }) => {
   const { colors, isDark } = useTheme();
-  
+
   const icon = category?.icon ?? '💸';
   const catName = category?.name ?? 'Expense';
   const displayName = expense.merchant || expense.note || catName;
@@ -56,29 +59,54 @@ export const ExpenseRow: React.FC<ExpenseRowProps> = ({
   const amountStr = `₹${formatPaiseToRupees(expense.amount)}`;
 
   const inner = (
-    <View style={[styles.row, !isLast && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.glassBorder }]}>
+    <View
+      style={[
+        styles.row,
+        !isLast && {
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: colors.borderSubtle,
+        },
+      ]}
+    >
       <View style={styles.iconContainer}>
-        <View style={[styles.iconBubble, { backgroundColor: isDark ? colors.surfaceSecondary : '#F3F3F3', borderColor: colors.glassBorder }]}>
-          <Text style={styles.icon}>{icon}</Text>
+        <View
+          style={[
+            styles.iconBubble,
+            {
+              backgroundColor: isDark ? 'rgba(255, 255, 255, 0.05)' : colors.surfaceSecondary,
+              borderColor: colors.borderSubtle,
+            },
+          ]}
+        >
+          <Text style={styles.iconText}>{icon}</Text>
         </View>
       </View>
 
       <View style={styles.info}>
-        <Text style={[styles.name, { color: colors.primaryText }]} numberOfLines={1}>
+        <Text variant="body" weight="600" color={colors.primaryText} numberOfLines={1}>
           {displayName}
         </Text>
-        <Text style={[styles.sub, { color: colors.secondaryText }]} numberOfLines={1}>
+        <Text variant="caption" color={colors.mutedText} numberOfLines={1}>
           {catName} • {dateStr}
         </Text>
       </View>
 
-      <Text style={[styles.amount, { color: colors.primaryText }]}>{amountStr}</Text>
+      <View style={styles.amountContainer}>
+        <Text variant="amount" weight="700" color={colors.primaryText}>
+          {amountStr}
+        </Text>
+      </View>
     </View>
   );
 
   if (onPress) {
     return (
-      <TouchableOpacity onPress={onPress} activeOpacity={0.7}>
+      <TouchableOpacity
+        onPress={onPress}
+        activeOpacity={0.72}
+        accessibilityRole="button"
+        accessibilityLabel={`${displayName}, ${amountStr}`}
+      >
         {inner}
       </TouchableOpacity>
     );
@@ -91,7 +119,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: spacing.md,
-    paddingHorizontal: 0,
+    paddingHorizontal: spacing.xs,
   },
   iconContainer: {
     marginRight: spacing.md,
@@ -104,23 +132,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
   },
-  icon: {
+  iconText: {
     fontSize: 20,
   },
   info: {
     flex: 1,
+    justifyContent: 'center',
     marginRight: spacing.md,
   },
-  name: {
-    fontSize: 16,
-    marginBottom: 4,
-    fontWeight: '500',
-  },
-  sub: {
-    fontSize: 13,
-  },
-  amount: {
-    fontSize: 16,
-    fontWeight: '600',
+  amountContainer: {
+    alignItems: 'flex-end',
+    justifyContent: 'center',
   },
 });

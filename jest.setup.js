@@ -1,9 +1,17 @@
+jest.mock('uuid', () => ({
+  v4: () => 'test-uuid-' + Math.random().toString(36).substring(2, 9),
+}));
+
 jest.mock('expo-sqlite', () => {
   const Database = require('better-sqlite3');
+  const dbs = new Map();
+
   return {
     openDatabaseSync: (name) => {
-      // Create an in-memory db for testing
-      const db = new Database(':memory:');
+      if (!dbs.has(name)) {
+        dbs.set(name, new Database(':memory:'));
+      }
+      const db = dbs.get(name);
       
       return {
         execSync: (sql) => db.exec(sql),
@@ -14,7 +22,9 @@ jest.mock('expo-sqlite', () => {
           const transaction = db.transaction(cb);
           transaction();
         },
-        closeSync: () => db.close()
+        closeSync: () => {
+          // keep open or clear
+        }
       };
     }
   };

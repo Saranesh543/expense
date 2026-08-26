@@ -1,80 +1,79 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, StyleSheet, TouchableOpacity, Animated } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, Animated, Dimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../../src/components/ui/Text';
-import { spacing, radii, typography } from '../../src/theme/theme';
+import { spacing, radii } from '../../src/theme';
 import { AmbientBackground } from '../../src/components/ui/AmbientBackground';
 import { router } from 'expo-router';
 import { useSession } from '../../src/contexts/SessionContext';
 import { ExpenseRepository } from '../../src/lib/repositories/ExpenseRepository';
-import Svg, { Path, Circle, Line, Text as SvgText, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { useTheme } from '../../src/contexts/ThemeContext';
+import { GlassView } from '../../src/components/ui/GlassView';
+import { LineChart } from '../../src/components/ui/LineChart';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-type RangeType = '7D' | '30D' | '3M';
+const { width } = Dimensions.get('window');
+
+type RangeType = '7D' | '30D' | '90D';
 
 export default function TrendExpandedModal() {
   const { userId } = useSession();
   const { colors, isDark } = useTheme();
-  
+
   const [rangeType, setRangeType] = useState<RangeType>('7D');
-  const [trendData, setTrendData] = useState<{val: number, label: string}[]>([]);
-  const anim = useRef(new Animated.Value(0)).current;
+  const [trendData, setTrendData] = useState<{ label: string; value: number }[]>([]);
   const [total, setTotal] = useState(0);
+  const [avg, setAvg] = useState(0);
 
   useEffect(() => {
     if (!userId) return;
     try {
       const expRepo = new ExpenseRepository(userId);
       const allExpenses = expRepo.list();
-      
+
       const now = new Date();
-      const dailyBuckets: {val: number, label: string}[] = [];
+      const dailyBuckets: { label: string; value: number }[] = [];
       let totalSum = 0;
-      
+
       const days = rangeType === '7D' ? 7 : rangeType === '30D' ? 30 : 90;
-      
+
       for (let i = days - 1; i >= 0; i--) {
         const d = new Date(now);
         d.setDate(d.getDate() - i);
         dailyBuckets.push({
-          val: 0,
-          label: days === 7 ? d.toLocaleDateString('en-GB', { weekday: 'short' }) : d.getDate().toString()
+          label:
+            days === 7
+              ? d.toLocaleDateString('en-US', { weekday: 'short' })
+              : `${d.getDate()} ${d.toLocaleString('default', { month: 'short' })}`,
+          value: 0,
         });
       }
-      
+
       allExpenses.forEach(e => {
         const txDate = new Date(e.transaction_date);
-        const diffTime = Math.abs(now.getTime() - txDate.getTime());
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-        if (diffDays <= days && diffDays > 0) {
-            const index = days - diffDays;
-            if (index >= 0 && index < days) {
-               dailyBuckets[index].val += e.amount;
-               totalSum += e.amount;
-            }
+        const diffTime = now.getTime() - txDate.getTime();
+        const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+        if (diffDays >= 0 && diffDays < days) {
+          const index = days - 1 - diffDays;
+          if (index >= 0 && index < days) {
+            dailyBuckets[index].value += e.amount / 100;
+            totalSum += e.amount / 100;
+          }
         }
       });
-      
-      // Simplify labels if > 7 days
-      if (days > 7) {
-         dailyBuckets.forEach((b, i) => {
-            if (i % (days === 30 ? 5 : 15) !== 0 && i !== days - 1) {
-                b.label = '';
-            }
-         });
-      }
-      
-      setTrendData(dailyBuckets);
+
+      // Sample down points if 30D or 90D for cleaner display
+      const sampledData =
+        days === 7
+          ? dailyBuckets
+          : days === 30
+          ? dailyBuckets.filter((_, i) => i % 3 === 0 || i === dailyBuckets.length - 1)
+          : dailyBuckets.filter((_, i) => i % 7 === 0 || i === dailyBuckets.length - 1);
+
+      setTrendData(sampledData);
       setTotal(totalSum);
-      
-      anim.setValue(0);
-      Animated.timing(anim, {
-        toValue: 1,
-        duration: 800,
-        useNativeDriver: false
-      }).start();
-      
-    } catch(e) {
+      setAvg(totalSum / days);
+    } catch (e) {
       console.error(e);
     }
   }, [userId, rangeType]);
@@ -87,137 +86,174 @@ export default function TrendExpandedModal() {
     }
   };
 
-  const safeData = trendData.length > 0 ? trendData : Array(7).fill({val: 0, label: ''});
-  const values = safeData.map(d => d.val);
-  const max = Math.max(...values);
-  const min = Math.min(...values);
-  const range = max - min || 1;
-  
-  const width = 320;
-  const height = 240;
-  const paddingTop = 20;
-  const paddingBottom = 40;
-  const graphHeight = height - paddingTop - paddingBottom;
-  
-  const points = safeData.map((d, i) => {
-    const x = (i / (Math.max(safeData.length - 1, 1))) * width;
-    const y = paddingTop + graphHeight - ((d.val - min) / range) * graphHeight;
-    return `${x},${y}`;
-  });
-  const dPath = `M${points.join(' L')}`;
-  const fillPath = `${dPath} L${width},${height} L0,${height} Z`;
-
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <AmbientBackground />
-      
-      <View style={styles.header}>
-        <View style={styles.headerLeft} />
-        <Text style={[styles.title, { color: colors.primaryText }]}>Analytics</Text>
-        <TouchableOpacity style={styles.closeButton} onPress={handleClose}>
-          <Ionicons name="close" size={24} color={colors.primaryText} />
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.content}>
-        <Text style={[styles.subtitle, { color: colors.secondaryText }]}>{rangeType} Spending</Text>
-        <Text style={[styles.totalAmount, { color: colors.primaryText }]}>₹{(total / 100).toLocaleString('en-IN')}</Text>
-
-        <View style={styles.toggleRow}>
-           {(['7D', '30D', '3M'] as RangeType[]).map(r => (
-               <TouchableOpacity 
-                  key={r}
-                  style={[styles.togglePill, rangeType === r && { backgroundColor: colors.accent, borderColor: colors.accent }]}
-                  onPress={() => setRangeType(r)}
-               >
-                  <Text style={{ color: rangeType === r ? '#000' : colors.primaryText, fontWeight: '500' }}>{r}</Text>
-               </TouchableOpacity>
-           ))}
+      <SafeAreaView style={styles.safe} edges={['top']}>
+        {/* Header */}
+        <View style={styles.header}>
+          <TouchableOpacity
+            onPress={handleClose}
+            style={[styles.closeBtn, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.06)' : colors.surfaceSecondary }]}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+          >
+            <Ionicons name="close" size={22} color={colors.primaryText} />
+          </TouchableOpacity>
+          <View>
+            <Text variant="h2" color={colors.primaryText}>
+              Spending Trajectory
+            </Text>
+            <Text variant="caption" color={colors.secondaryText}>
+              Comprehensive trend & velocity analysis
+            </Text>
+          </View>
         </View>
 
-        <Animated.View style={[styles.graphWrapper, { opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0,1], outputRange: [20, 0] }) }] }]}>
-          <Svg width={width} height={height} viewBox={`-10 0 ${width+20} ${height}`}>
-            <Defs>
-              <LinearGradient id="graphGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                <Stop offset="0%" stopColor={colors.accent} stopOpacity={0.3} />
-                <Stop offset="100%" stopColor={colors.accent} stopOpacity={0} />
-              </LinearGradient>
-            </Defs>
-            <Line x1="0" y1={paddingTop + graphHeight} x2={width} y2={paddingTop + graphHeight} stroke={colors.glassBorder} strokeWidth="1" />
+        {/* Range Selector */}
+        <View style={styles.rangeRow}>
+          {(['7D', '30D', '90D'] as const).map(range => {
+            const isSelected = rangeType === range;
+            return (
+              <TouchableOpacity
+                key={range}
+                onPress={() => setRangeType(range)}
+                style={[
+                  styles.rangePill,
+                  {
+                    backgroundColor: isSelected
+                      ? colors.accent
+                      : isDark
+                      ? 'rgba(255, 255, 255, 0.05)'
+                      : colors.surfaceSecondary,
+                    borderColor: isSelected ? colors.accent : colors.borderSubtle,
+                  },
+                ]}
+                activeOpacity={0.8}
+              >
+                <Text
+                  variant="caption"
+                  weight={isSelected ? '700' : '500'}
+                  color={isSelected ? colors.textOnAccent : colors.secondaryText}
+                >
+                  {range === '7D' ? '7 Days' : range === '30D' ? '30 Days' : '90 Days'}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
 
-            <Path d={fillPath} fill="url(#graphGrad)" />
-            <Path
-              d={dPath}
-              fill="none"
-              stroke={colors.accent}
-              strokeWidth="3"
-              strokeLinejoin="round"
-              strokeLinecap="round"
+        {/* Metrics Row */}
+        <View style={styles.metricsRow}>
+          <GlassView style={styles.metricBox} borderRadius={radii.xl} elevation={1}>
+            <Text variant="caption" color={colors.mutedText}>
+              Total In Period
+            </Text>
+            <Text variant="amountLarge" weight="700" color={colors.primaryText} style={{ marginTop: 4 }}>
+              ₹{total.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+            </Text>
+          </GlassView>
+
+          <GlassView style={styles.metricBox} borderRadius={radii.xl} elevation={1}>
+            <Text variant="caption" color={colors.mutedText}>
+              Daily Average
+            </Text>
+            <Text variant="amountLarge" weight="700" color={colors.accent} style={{ marginTop: 4 }}>
+              ₹{avg.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+            </Text>
+          </GlassView>
+        </View>
+
+        {/* Big Chart Card */}
+        <View style={styles.chartSection}>
+          <Text variant="label" color={colors.secondaryText} style={styles.chartTitle}>
+            HISTORICAL TIMELINE
+          </Text>
+          <GlassView style={styles.chartCard} borderRadius={radii.xxl} elevation={2}>
+            <LineChart
+              data={trendData}
+              width={width - spacing.lg * 2 - spacing.md * 2}
+              height={220}
             />
-            
-            {safeData.map((d, i) => {
-              const x = (i / (Math.max(safeData.length - 1, 1))) * width;
-              const y = paddingTop + graphHeight - ((d.val - min) / range) * graphHeight;
-              return (
-                <React.Fragment key={i}>
-                  {rangeType === '7D' && <Circle cx={x} cy={y} r="4" fill={colors.background} stroke={colors.accent} strokeWidth="2" />}
-                  {d.label !== '' && (
-                     <SvgText x={x} y={height - 10} fill={colors.mutedText} fontSize="10" textAnchor="middle">
-                       {d.label}
-                     </SvgText>
-                  )}
-                </React.Fragment>
-              );
-            })}
-          </Svg>
-        </Animated.View>
-      </View>
+            <View style={styles.chartLabelsRow}>
+              {trendData.map((d, i) => (
+                <Text key={i} variant="caption" color={colors.mutedText} style={styles.chartLabelItem}>
+                  {d.label}
+                </Text>
+              ))}
+            </View>
+          </GlassView>
+        </View>
+      </SafeAreaView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: {
+    flex: 1,
+  },
+  safe: {
+    flex: 1,
+  },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xl,
-    marginBottom: spacing.xxl,
-  },
-  headerLeft: { width: 24 },
-  title: { fontSize: 18, fontWeight: '600' },
-  closeButton: { padding: spacing.xs },
-  content: {
-    alignItems: 'center',
-    paddingTop: spacing.md,
-  },
-  subtitle: {
-    ...typography.caption,
-    marginBottom: spacing.xs,
-  },
-  totalAmount: {
-    ...typography.display,
-    fontSize: 40,
+    paddingTop: spacing.sm,
     marginBottom: spacing.lg,
   },
-  toggleRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginBottom: spacing.xxl,
-  },
-  togglePill: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(150,150,150,0.3)',
-  },
-  graphWrapper: {
-    width: 320,
-    height: 240,
+  closeBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: radii.md,
     justifyContent: 'center',
     alignItems: 'center',
-  }
+    marginRight: spacing.md,
+  },
+  rangeRow: {
+    flexDirection: 'row',
+    paddingHorizontal: spacing.lg,
+    gap: spacing.sm,
+    marginBottom: spacing.lg,
+  },
+  rangePill: {
+    flex: 1,
+    paddingVertical: spacing.xs + 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.pill,
+    borderWidth: 1,
+  },
+  metricsRow: {
+    flexDirection: 'row',
+    paddingHorizontal: spacing.lg,
+    gap: spacing.md,
+    marginBottom: spacing.xl,
+  },
+  metricBox: {
+    flex: 1,
+    padding: spacing.md,
+  },
+  chartSection: {
+    paddingHorizontal: spacing.lg,
+  },
+  chartTitle: {
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    marginBottom: spacing.sm,
+  },
+  chartCard: {
+    padding: spacing.md,
+  },
+  chartLabelsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: spacing.xs,
+    paddingHorizontal: spacing.xs,
+  },
+  chartLabelItem: {
+    fontSize: 10,
+  },
 });

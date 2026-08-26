@@ -22,11 +22,11 @@ export function parseInputToPaise(input: string): number {
     throw new MoneyValidationError('Input cannot be empty');
   }
 
-  // Regex to exactly match valid monetary input: optionally leading minus, digits, optional up to 2 decimal places
-  // e.g., 100, 100.5, 100.50, -50
-  const match = /^([+-]?\d+)(\.(\d+))?$/.exec(trimmed);
+  // Regex to match valid monetary input: optional sign, optional whole digits, optional dot and decimal digits
+  // e.g., 100, 100.5, 100.50, .5, .50, -50
+  const match = /^([+-]?\d*)(\.(\d+))?$/.exec(trimmed);
   
-  if (!match) {
+  if (!match || (!match[1] && !match[3]) || match[1] === '+' || match[1] === '-' || (match[1] === '' && !match[3])) {
     throw new MoneyValidationError('Invalid monetary format');
   }
 
@@ -37,7 +37,7 @@ export function parseInputToPaise(input: string): number {
   }
 
   const isNegative = wholePart.startsWith('-');
-  const whole = parseInt(wholePart, 10);
+  const whole = wholePart && wholePart !== '+' && wholePart !== '-' && wholePart !== '' ? parseInt(wholePart, 10) : 0;
   
   if (isNegative || whole < 0 || Object.is(whole, -0)) {
     throw new MoneyValidationError('Negative amounts are not allowed');

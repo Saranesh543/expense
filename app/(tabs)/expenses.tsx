@@ -1,19 +1,27 @@
 import React, { useState, useMemo } from 'react';
-import { View, StyleSheet, SectionList, TextInput, ScrollView, TouchableOpacity } from 'react-native';
+import {
+  View,
+  StyleSheet,
+  SectionList,
+  TextInput,
+  ScrollView,
+  TouchableOpacity,
+} from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AmbientBackground } from '../../src/components/ui/AmbientBackground';
 import { Text } from '../../src/components/ui/Text';
 import { ExpenseRow } from '../../src/components/ui/ExpenseRow';
 import { ExpenseDetailsSheet } from '../../src/components/ui/ExpenseDetailsSheet';
-import { spacing, typography } from '../../src/theme/theme';
+import { GlassView } from '../../src/components/ui/GlassView';
+import { EmptyState } from '../../src/components/ui/EmptyState';
+import { spacing, radii } from '../../src/theme';
 import { useSession } from '../../src/contexts/SessionContext';
 import { ExpenseRepository } from '../../src/lib/repositories/ExpenseRepository';
 import { CategoryRepository } from '../../src/lib/repositories/CategoryRepository';
 import { LocalExpense, LocalCategory } from '../../src/types/database';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../src/contexts/ThemeContext';
-import { BlurView } from 'expo-blur';
 
 export default function ExpensesScreen() {
   const { userId } = useSession();
@@ -30,7 +38,7 @@ export default function ExpensesScreen() {
     try {
       const expRepo = new ExpenseRepository(userId);
       const catRepo = new CategoryRepository(userId);
-      
+
       setExpenses(expRepo.list());
       setCategories(catRepo.list());
     } catch (e) {
@@ -48,23 +56,25 @@ export default function ExpensesScreen() {
     let filtered = expenses;
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
-      filtered = filtered.filter(e => 
-        (e.merchant && e.merchant.toLowerCase().includes(q)) ||
-        (e.note && e.note.toLowerCase().includes(q))
+      filtered = filtered.filter(
+        e =>
+          (e.merchant && e.merchant.toLowerCase().includes(q)) ||
+          (e.note && e.note.toLowerCase().includes(q))
       );
     }
     if (selectedCategory) {
       filtered = filtered.filter(e => e.category_id === selectedCategory);
     }
-    return filtered.sort((a, b) => new Date(b.transaction_date).getTime() - new Date(a.transaction_date).getTime());
+    return filtered.sort(
+      (a, b) => new Date(b.transaction_date).getTime() - new Date(a.transaction_date).getTime()
+    );
   }, [expenses, searchQuery, selectedCategory]);
 
   const sections = useMemo(() => {
     const groups: Record<string, LocalExpense[]> = {};
     filteredExpenses.forEach(exp => {
       const date = new Date(exp.transaction_date);
-      // Group by Month Year
-      const groupKey = date.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+      const groupKey = date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
       if (!groups[groupKey]) groups[groupKey] = [];
       groups[groupKey].push(exp);
     });
@@ -74,88 +84,166 @@ export default function ExpensesScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <AmbientBackground />
-      <SafeAreaView edges={['top']} style={{ flex: 1 }}>
+      <SafeAreaView edges={['top']} style={styles.safeArea}>
+        {/* Header */}
         <View style={styles.header}>
-          <Text style={{ color: colors.primaryText, ...typography.display, fontSize: 32 }}>Expenses</Text>
+          <Text variant="h1" color={colors.primaryText}>
+            Expenses
+          </Text>
+          <Text variant="caption" color={colors.secondaryText}>
+            {filteredExpenses.length} transaction{filteredExpenses.length === 1 ? '' : 's'}
+          </Text>
         </View>
 
-        {/* Floating Search Bar */}
+        {/* Glass Search Input */}
         <View style={styles.searchContainer}>
-          <BlurView intensity={20} tint={isDark ? 'dark' : 'light'} style={[styles.searchBlur, { borderColor: colors.glassBorder }]}>
-            <Ionicons name="search" size={20} color={colors.mutedText} />
+          <GlassView style={styles.searchBar} borderRadius={radii.xl}>
+            <Ionicons name="search" size={18} color={colors.mutedText} style={{ marginRight: 8 }} />
             <TextInput
               style={[styles.searchInput, { color: colors.primaryText }]}
-              placeholder="Search transactions..."
+              placeholder="Search by note or merchant..."
               placeholderTextColor={colors.mutedText}
               value={searchQuery}
               onChangeText={setSearchQuery}
+              autoCapitalize="none"
+              autoCorrect={false}
             />
             {searchQuery.length > 0 && (
-               <TouchableOpacity onPress={() => setSearchQuery('')}>
-                  <Ionicons name="close-circle" size={18} color={colors.mutedText} />
-               </TouchableOpacity>
+              <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={8}>
+                <Ionicons name="close-circle" size={18} color={colors.mutedText} />
+              </TouchableOpacity>
             )}
-          </BlurView>
+          </GlassView>
         </View>
 
-        {/* Pill Filters */}
+        {/* Category Pill Filters */}
         <View style={styles.filtersWrapper}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filtersContainer}>
-            <TouchableOpacity 
-              style={[styles.pill, !selectedCategory && { backgroundColor: colors.accent, borderColor: colors.accent }]}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filtersContainer}
+          >
+            <TouchableOpacity
+              style={[
+                styles.pill,
+                {
+                  backgroundColor: !selectedCategory
+                    ? colors.accent
+                    : isDark
+                    ? 'rgba(255, 255, 255, 0.05)'
+                    : colors.surfaceSecondary,
+                  borderColor: !selectedCategory ? colors.accent : colors.borderSubtle,
+                },
+              ]}
               onPress={() => setSelectedCategory(null)}
+              activeOpacity={0.8}
             >
-              <Text style={{ color: !selectedCategory ? '#000' : colors.primaryText, fontWeight: '500' }}>All</Text>
+              <Text
+                variant="caption"
+                weight={!selectedCategory ? '700' : '500'}
+                color={!selectedCategory ? colors.textOnAccent : colors.secondaryText}
+              >
+                All
+              </Text>
             </TouchableOpacity>
+
             {categories.map(cat => {
               const isSelected = selectedCategory === cat.id;
               return (
-                <TouchableOpacity 
-                  key={cat.id} 
-                  style={[styles.pill, isSelected && { backgroundColor: colors.accent, borderColor: colors.accent }]}
+                <TouchableOpacity
+                  key={cat.id}
+                  style={[
+                    styles.pill,
+                    {
+                      backgroundColor: isSelected
+                        ? colors.accent
+                        : isDark
+                        ? 'rgba(255, 255, 255, 0.05)'
+                        : colors.surfaceSecondary,
+                      borderColor: isSelected ? colors.accent : colors.borderSubtle,
+                    },
+                  ]}
                   onPress={() => setSelectedCategory(isSelected ? null : cat.id)}
+                  activeOpacity={0.8}
                 >
-                  <Text style={{ color: isSelected ? '#000' : colors.primaryText, fontWeight: '500' }}>{cat.name}</Text>
+                  <Text
+                    variant="caption"
+                    weight={isSelected ? '700' : '500'}
+                    color={isSelected ? colors.textOnAccent : colors.secondaryText}
+                  >
+                    {cat.icon ? `${cat.icon} ` : ''}{cat.name}
+                  </Text>
                 </TouchableOpacity>
-              )
+              );
             })}
           </ScrollView>
         </View>
 
-        {/* Minimalist List */}
+        {/* Grouped Expense List */}
         <SectionList
           sections={sections}
-          keyExtractor={(item) => item.id}
+          keyExtractor={item => item.id}
           contentContainerStyle={styles.listContent}
+          stickySectionHeadersEnabled={false}
+          showsVerticalScrollIndicator={false}
           renderSectionHeader={({ section: { title } }) => (
-            <Text style={[styles.sectionHeader, { color: colors.secondaryText }]}>{title}</Text>
+            <View style={styles.sectionHeaderContainer}>
+              <Text variant="label" color={colors.secondaryText} style={styles.sectionHeaderTitle}>
+                {title}
+              </Text>
+            </View>
           )}
           renderItem={({ item, index, section }) => {
             const cat = categories.find(c => c.id === item.category_id);
+            const isFirst = index === 0;
             const isLast = index === section.data.length - 1;
+
             return (
-              <ExpenseRow 
-                expense={item} 
-                category={cat} 
-                onPress={() => setSelectedExpenseId(item.id)} 
-                isLast={isLast}
-              />
+              <View
+                style={[
+                  styles.itemWrapper,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.borderSubtle,
+                    borderTopLeftRadius: isFirst ? radii.xl : 0,
+                    borderTopRightRadius: isFirst ? radii.xl : 0,
+                    borderBottomLeftRadius: isLast ? radii.xl : 0,
+                    borderBottomRightRadius: isLast ? radii.xl : 0,
+                    borderTopWidth: isFirst ? 1 : 0,
+                    borderBottomWidth: 1,
+                    borderLeftWidth: 1,
+                    borderRightWidth: 1,
+                  },
+                ]}
+              >
+                <ExpenseRow
+                  expense={item}
+                  category={cat}
+                  onPress={() => setSelectedExpenseId(item.id)}
+                  isLast={isLast}
+                />
+              </View>
             );
           }}
           ListEmptyComponent={
-            <View style={styles.emptyContainer}>
-              <Ionicons name="receipt-outline" size={48} color={colors.mutedText} />
-              <Text style={{ color: colors.mutedText, marginTop: spacing.md }}>No expenses found.</Text>
-            </View>
+            <EmptyState
+              headline="No transactions found"
+              body={
+                searchQuery
+                  ? "No expenses matched your search query."
+                  : "No expenses recorded for this category."
+              }
+              icon="receipt-outline"
+            />
           }
         />
       </SafeAreaView>
 
-      <ExpenseDetailsSheet 
+      <ExpenseDetailsSheet
         expenseId={selectedExpenseId}
         onClose={() => {
-           setSelectedExpenseId(null);
-           fetchData();
+          setSelectedExpenseId(null);
+          fetchData();
         }}
       />
     </View>
@@ -163,61 +251,63 @@ export default function ExpensesScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: {
+    flex: 1,
+  },
+  safeArea: {
+    flex: 1,
+  },
   header: {
-    paddingHorizontal: spacing.xl,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
     paddingBottom: spacing.sm,
   },
   searchContainer: {
     paddingHorizontal: spacing.lg,
     marginBottom: spacing.sm,
-    zIndex: 10,
   },
-  searchBlur: {
+  searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: spacing.md,
-    height: 48,
-    borderRadius: 24,
-    borderWidth: 1,
-    overflow: 'hidden',
+    height: 46,
   },
   searchInput: {
     flex: 1,
-    marginLeft: spacing.sm,
-    fontSize: 16,
-    outlineWidth: 0,
+    fontSize: 14,
+    height: '100%',
   },
   filtersWrapper: {
-    marginBottom: spacing.md,
+    marginBottom: spacing.sm,
   },
   filtersContainer: {
     paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.xs,
     gap: spacing.sm,
   },
   pill: {
     paddingHorizontal: spacing.md,
-    paddingVertical: 8,
-    borderRadius: 20,
+    paddingVertical: spacing.xs + 3,
+    borderRadius: radii.pill,
     borderWidth: 1,
-    borderColor: 'rgba(150,150,150,0.3)',
-    backgroundColor: 'transparent',
   },
   listContent: {
-    paddingHorizontal: spacing.xl,
-    paddingBottom: 100,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: 110,
   },
-  sectionHeader: {
-    ...typography.label,
-    marginTop: spacing.xl,
-    marginBottom: spacing.sm,
+  sectionHeaderContainer: {
+    marginTop: spacing.lg,
+    marginBottom: spacing.xs,
+  },
+  sectionHeaderTitle: {
+    letterSpacing: 0.8,
     textTransform: 'uppercase',
-    letterSpacing: 1,
   },
-  emptyContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 100,
-  }
+  itemWrapper: {
+    paddingHorizontal: spacing.md,
+    overflow: 'hidden',
+  },
 });

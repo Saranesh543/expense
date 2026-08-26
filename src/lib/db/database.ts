@@ -48,11 +48,16 @@ export function initDB(db?: SQLite.SQLiteDatabase): void {
   }
 
   if (currentVersion === 0) {
-    // Fresh database: create all tables inside a transaction for atomicity,
-    // then stamp the version *outside* the transaction.
+    // Fresh database: create base tables inside a transaction
     database.withTransactionSync(() => {
       database.execSync(SCHEMA_SQL);
     });
+    // Run all subsequent migrations
+    for (let v = 2; v <= LOCAL_SCHEMA_VERSION; v++) {
+      database.withTransactionSync(() => {
+        applyMigration(database, v);
+      });
+    }
     // PRAGMA user_version must be set outside BEGIN/COMMIT.
     database.execSync(`PRAGMA user_version = ${LOCAL_SCHEMA_VERSION}`);
   } else if (currentVersion < LOCAL_SCHEMA_VERSION) {

@@ -1,18 +1,21 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
-import { useFocusEffect, Stack } from 'expo-router';
+import { View, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { useFocusEffect, Stack, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-
-import { colors, spacing, typography, radii } from '../src/theme/theme';
+import { useTheme } from '../src/contexts/ThemeContext';
+import { spacing, radii } from '../src/theme';
 import { GlassView } from '../src/components/ui/GlassView';
 import { CategoryDetailsSheet } from '../src/components/ui/CategoryDetailsSheet';
-
+import { Text } from '../src/components/ui/Text';
+import { AmbientBackground } from '../src/components/ui/AmbientBackground';
 import { CategoryRepository } from '../src/lib/repositories/CategoryRepository';
 import { useSession } from '../src/contexts/SessionContext';
 import { LocalCategory } from '../src/types/database';
 
 export default function ManageCategoriesScreen() {
+  const { colors, isDark } = useTheme();
+  const router = useRouter();
   const [systemCategories, setSystemCategories] = useState<LocalCategory[]>([]);
   const [userCategories, setUserCategories] = useState<LocalCategory[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<LocalCategory | null>(null);
@@ -20,6 +23,7 @@ export default function ManageCategoriesScreen() {
   const { userId } = useSession();
 
   const load = useCallback(() => {
+    if (!userId) return;
     const catRepo = new CategoryRepository(userId);
     setSystemCategories(catRepo.listSystemCategories());
     setUserCategories(catRepo.listUserCategories());
@@ -41,145 +45,214 @@ export default function ManageCategoriesScreen() {
   };
 
   const handleEdit = (cat: LocalCategory) => {
-    if (cat.is_system) return; // Cannot edit system categories
+    if (cat.is_system) return;
     setSelectedCategory(cat);
     setIsSheetVisible(true);
   };
 
-  return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <Stack.Screen options={{ headerShown: false }} />
-      <View style={styles.header}>
-        <Text style={styles.title}>Manage Categories</Text>
-        <Pressable onPress={handleAdd} style={styles.addButton}>
-          <Ionicons name="add" size={24} color={colors.accent} />
-        </Pressable>
-      </View>
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(tabs)/settings');
+    }
+  };
 
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.sectionTitle}>Custom Categories</Text>
-        {userCategories.length === 0 ? (
-          <Text style={styles.emptyText}>No custom categories yet.</Text>
-        ) : (
-          <GlassView radius={radii.lg} style={styles.card}>
-            {userCategories.map((cat, idx) => (
-              <Pressable
-                key={cat.id}
-                onPress={() => handleEdit(cat)}
-                style={({ pressed }) => [
-                  styles.row,
-                  idx < userCategories.length - 1 && styles.rowDivider,
-                  pressed && { opacity: 0.7 },
-                ]}
-              >
-                <View style={styles.rowLeft}>
-                  {cat.icon ? <Text style={styles.icon}>{cat.icon}</Text> : null}
-                  <Text style={styles.rowLabel}>{cat.name}</Text>
+  return (
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <AmbientBackground />
+      <SafeAreaView style={styles.safe} edges={['top']}>
+        <Stack.Screen options={{ headerShown: false }} />
+
+        {/* Header */}
+        <View style={styles.header}>
+          <TouchableOpacity
+            onPress={handleBack}
+            style={[styles.backBtn, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.06)' : colors.surfaceSecondary }]}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+          >
+            <Ionicons name="arrow-back" size={20} color={colors.primaryText} />
+          </TouchableOpacity>
+          <View style={{ flex: 1 }}>
+            <Text variant="h2" color={colors.primaryText}>
+              Manage Categories
+            </Text>
+            <Text variant="caption" color={colors.secondaryText}>
+              Customize categories and icon representations
+            </Text>
+          </View>
+          <TouchableOpacity
+            onPress={handleAdd}
+            style={[styles.addBtn, { backgroundColor: colors.accent }]}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Add custom category"
+          >
+            <Ionicons name="add" size={22} color={colors.textOnAccent} />
+          </TouchableOpacity>
+        </View>
+
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          {/* User Categories */}
+          <Text variant="label" color={colors.secondaryText} style={styles.sectionTitle}>
+            CUSTOM CATEGORIES ({userCategories.length})
+          </Text>
+
+          {userCategories.length === 0 ? (
+            <GlassView style={styles.emptyCard} borderRadius={radii.xl}>
+              <Ionicons name="pricetags-outline" size={28} color={colors.mutedText} style={{ marginBottom: 6 }} />
+              <Text variant="bodySmall" color={colors.secondaryText}>
+                No custom categories yet. Tap the + button to create one!
+              </Text>
+            </GlassView>
+          ) : (
+            <GlassView style={styles.card} borderRadius={radii.xl} elevation={1}>
+              {userCategories.map((cat, idx) => (
+                <View key={cat.id}>
+                  <TouchableOpacity
+                    onPress={() => handleEdit(cat)}
+                    style={styles.row}
+                    activeOpacity={0.7}
+                  >
+                    <View style={styles.rowLeft}>
+                      <View style={[styles.iconBox, { backgroundColor: colors.accentSoft }]}>
+                        <Text style={styles.iconText}>{cat.icon || '🏷️'}</Text>
+                      </View>
+                      <Text variant="body" weight="600" color={colors.primaryText}>
+                        {cat.name}
+                      </Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={16} color={colors.mutedText} />
+                  </TouchableOpacity>
+                  {idx < userCategories.length - 1 && (
+                    <View style={[styles.divider, { backgroundColor: colors.borderSubtle }]} />
+                  )}
                 </View>
-                <Ionicons name="chevron-forward" size={16} color={colors.mutedText} />
-              </Pressable>
+              ))}
+            </GlassView>
+          )}
+
+          {/* System Categories */}
+          <Text variant="label" color={colors.secondaryText} style={[styles.sectionTitle, { marginTop: spacing.xl }]}>
+            DEFAULT SYSTEM CATEGORIES ({systemCategories.length})
+          </Text>
+          <GlassView style={styles.card} borderRadius={radii.xl} elevation={1}>
+            {systemCategories.map((cat, idx) => (
+              <View key={cat.id}>
+                <View style={styles.row}>
+                  <View style={styles.rowLeft}>
+                    <View style={[styles.iconBox, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.05)' : colors.surfaceSecondary }]}>
+                      <Text style={styles.iconText}>{cat.icon || '📦'}</Text>
+                    </View>
+                    <Text variant="body" weight="600" color={colors.primaryText}>
+                      {cat.name}
+                    </Text>
+                  </View>
+                  <View style={[styles.systemBadge, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.06)' : colors.surfaceSecondary }]}>
+                    <Text variant="caption" color={colors.mutedText}>
+                      System
+                    </Text>
+                  </View>
+                </View>
+                {idx < systemCategories.length - 1 && (
+                  <View style={[styles.divider, { backgroundColor: colors.borderSubtle }]} />
+                )}
+              </View>
             ))}
           </GlassView>
-        )}
 
-        <Text style={[styles.sectionTitle, { marginTop: spacing.xxl }]}>System Categories</Text>
-        <GlassView radius={radii.lg} style={styles.card}>
-          {systemCategories.map((cat, idx) => (
-            <View
-              key={cat.id}
-              style={[
-                styles.row,
-                idx < systemCategories.length - 1 && styles.rowDivider,
-              ]}
-            >
-              <View style={styles.rowLeft}>
-                {cat.icon ? <Text style={styles.icon}>{cat.icon}</Text> : null}
-                <Text style={styles.rowLabel}>{cat.name}</Text>
-              </View>
-              <Text style={styles.systemBadge}>Default</Text>
-            </View>
-          ))}
-        </GlassView>
-      </ScrollView>
+          <View style={{ height: 60 }} />
+        </ScrollView>
+      </SafeAreaView>
 
-      {isSheetVisible && (
-        <CategoryDetailsSheet
-          visible={isSheetVisible}
-          categoryToEdit={selectedCategory}
-          activeCategories={activeCategories}
-          onClose={() => setIsSheetVisible(false)}
-          onSaved={load}
-        />
-      )}
-    </SafeAreaView>
+      <CategoryDetailsSheet
+        visible={isSheetVisible}
+        categoryToEdit={selectedCategory}
+        activeCategories={activeCategories}
+        onClose={() => setIsSheetVisible(false)}
+        onSaved={load}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+  container: {
+    flex: 1,
+  },
+  safe: {
+    flex: 1,
+  },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.md,
-    marginBottom: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    marginBottom: spacing.md,
   },
-  title: {
-    color: colors.accent,
-    ...typography.display,
-    fontSize: 28,
+  backBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: radii.md,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: spacing.md,
   },
-  addButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(245, 197, 66, 0.1)',
+  addBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: radii.md,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: spacing.md,
+  },
+  content: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: 60,
+  },
+  sectionTitle: {
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    marginBottom: spacing.xs + 2,
+    marginLeft: spacing.xs,
+  },
+  card: {
+    paddingHorizontal: spacing.md,
+  },
+  emptyCard: {
+    padding: spacing.xl,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  content: { paddingBottom: spacing.xxxl },
-  sectionTitle: {
-    color: colors.mutedText,
-    ...typography.label,
-    paddingHorizontal: spacing.xl,
-    marginBottom: spacing.sm,
-  },
-  card: {
-    marginHorizontal: spacing.xl,
-    paddingHorizontal: spacing.lg,
-  },
   row: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    minHeight: 52,
+    justifyContent: 'space-between',
+    paddingVertical: spacing.md,
   },
   rowLeft: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  rowDivider: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.glassBorder,
+  iconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: radii.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: spacing.md,
   },
-  rowLabel: {
-    color: colors.accent,
-    ...typography.body,
-  },
-  icon: {
+  iconText: {
     fontSize: 18,
-    marginRight: spacing.sm,
   },
   systemBadge: {
-    color: colors.mutedText,
-    ...typography.caption,
-    fontSize: 12,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
+    borderRadius: radii.pill,
   },
-  emptyText: {
-    color: colors.mutedText,
-    ...typography.body,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.md,
+  divider: {
+    height: StyleSheet.hairlineWidth,
   },
 });

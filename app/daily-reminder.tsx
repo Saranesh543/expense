@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Switch, Pressable, Platform, Alert, AppState, AppStateStatus } from 'react-native';
+import { View, StyleSheet, Switch, TouchableOpacity, Platform, Alert, AppState, AppStateStatus } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,8 +8,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import * as Linking from 'expo-linking';
 
-import { colors, spacing, typography, radii } from '../src/theme/theme';
+import { useTheme } from '../src/contexts/ThemeContext';
+import { spacing, radii } from '../src/theme';
 import { GlassView } from '../src/components/ui/GlassView';
+import { Text } from '../src/components/ui/Text';
+import { AmbientBackground } from '../src/components/ui/AmbientBackground';
 
 const STORAGE_KEY = '@daily_reminder_prefs';
 
@@ -22,6 +25,7 @@ Notifications.setNotificationHandler({
 });
 
 export default function DailyReminderScreen() {
+  const { colors, isDark } = useTheme();
   const router = useRouter();
   const [enabled, setEnabled] = useState(false);
   const [reminderTime, setReminderTime] = useState(new Date(new Date().setHours(20, 0, 0, 0))); // 8:00 PM
@@ -58,202 +62,281 @@ export default function DailyReminderScreen() {
 
   const savePrefs = async (newEnabled: boolean, newTime: Date) => {
     try {
-      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ enabled: newEnabled, time: newTime.toISOString() }));
+      await AsyncStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ enabled: newEnabled, time: newTime.toISOString() })
+      );
     } catch (e) {
       console.warn('Failed to save reminder prefs', e);
     }
   };
 
   const checkPermissions = async () => {
-    const { status } = await Notifications.getPermissionsAsync();
-    setPermissionStatus(status);
+    try {
+      const settings = await Notifications.getPermissionsAsync();
+      setPermissionStatus(settings.status);
+    } catch (e) {
+      console.warn('Failed to get notification permissions', e);
+    }
   };
 
-  const requestPermissions = async (): Promise<boolean> => {
-    let { status } = await Notifications.getPermissionsAsync();
-    if (status !== 'granted') {
-      const { status: newStatus } = await Notifications.requestPermissionsAsync();
-      status = newStatus;
-    }
-    setPermissionStatus(status);
-    
-    if (status !== 'granted') {
-      Alert.alert(
-        'Permission Denied',
-        'Please enable notifications in your device settings to receive daily reminders.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Open Settings', onPress: () => Linking.openSettings() }
-        ]
-      );
+  const requestPermissions = async () => {
+    try {
+      const { status } = await Notifications.requestPermissionsAsync();
+      setPermissionStatus(status);
+      return status === Notifications.PermissionStatus.GRANTED;
+    } catch (e) {
+      console.warn('Failed to request permissions', e);
       return false;
     }
-    return true;
   };
 
   const scheduleNotification = async (time: Date) => {
-    await Notifications.cancelAllScheduledNotificationsAsync();
-    
-    const trigger = new Date(time);
-    if (trigger <= new Date()) {
-      trigger.setDate(trigger.getDate() + 1);
-    }
+    try {
+      await Notifications.cancelAllScheduledNotificationsAsync();
 
-    await Notifications.scheduleNotificationAsync({
-      content: {
-        title: "Expense Tracker",
-        body: "Don't forget to log today's expenses.",
-      },
-      trigger: {
-        hour: time.getHours(),
-        minute: time.getMinutes(),
-        repeats: true,
-      },
-    });
+      const hours = time.getHours();
+      const minutes = time.getMinutes();
+
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: 'Daily Expense Log Reminder 💸',
+          body: "Don't forget to track your spending today to stay within budget!",
+        },
+        trigger: {
+          hour: hours,
+          minute: minutes,
+          repeats: true,
+        } as any,
+      });
+    } catch (e) {
+      console.warn('Failed to schedule notification', e);
+    }
   };
 
-  const handleToggle = async (value: boolean) => {
-    if (value) {
-      const granted = await requestPermissions();
-      if (!granted) return; // Stay disabled if permission denied
-      
+  const handleToggle = async (val: boolean) => {
+    if (val) {
+      let granted = permissionStatus === Notifications.PermissionStatus.GRANTED;
+      if (!granted) {
+        granted = await requestPermissions();
+      }
+
+      if (!granted) {
+        Alert.alert(
+          'Notifications Required',
+          'Please enable notifications for Expense Tracker in your device system settings to receive daily reminders.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Open Settings', onPress: () => Linking.openSettings() },
+          ]
+        );
+        setEnabled(false);
+        savePrefs(false, reminderTime);
+        return;
+      }
+
       setEnabled(true);
-      await savePrefs(true, reminderTime);
+      savePrefs(true, reminderTime);
       await scheduleNotification(reminderTime);
     } else {
       setEnabled(false);
-      await savePrefs(false, reminderTime);
+      savePrefs(false, reminderTime);
       await Notifications.cancelAllScheduledNotificationsAsync();
     }
   };
 
-  const handleTimeChange = async (event: any, selectedDate?: Date) => {
+  const handleTimeChange = (event: any, selectedDate?: Date) => {
     setShowPicker(Platform.OS === 'ios');
     if (selectedDate) {
       setReminderTime(selectedDate);
-      await savePrefs(enabled, selectedDate);
       if (enabled) {
-        await scheduleNotification(selectedDate);
+        savePrefs(true, selectedDate);
+        scheduleNotification(selectedDate);
+      } else {
+        savePrefs(false, selectedDate);
       }
     }
   };
 
+  const formatTime = (d: Date) => {
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  };
+
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(tabs)/settings');
+    }
+  };
+
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <Stack.Screen options={{ headerShown: false }} />
-      <View style={styles.header}>
-        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))} style={styles.backBtn} hitSlop={10}>
-          <Ionicons name="arrow-back" size={24} color={colors.accent} />
-        </Pressable>
-        <Text style={styles.title}>Daily Reminder</Text>
-      </View>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <AmbientBackground />
+      <SafeAreaView style={styles.safe} edges={['top']}>
+        <Stack.Screen options={{ headerShown: false }} />
 
-      <View style={styles.content}>
-        <GlassView radius={radii.lg} style={styles.card}>
-          <View style={[styles.row, styles.rowDivider]}>
-            <View>
-              <Text style={styles.rowLabel}>Enable reminders</Text>
-              {permissionStatus === 'denied' && (
-                <Text style={styles.permissionWarning}>Notifications blocked by device</Text>
-              )}
-            </View>
-            <Switch
-              value={enabled}
-              onValueChange={handleToggle}
-              trackColor={{ false: colors.glassFill, true: colors.accent }}
-              thumbColor={Platform.OS === 'android' ? colors.accent : undefined}
-            />
-          </View>
-          
-          <Pressable 
-            style={[styles.row, !enabled && { opacity: 0.5 }]} 
-            disabled={!enabled}
-            onPress={() => setShowPicker(true)}
+        {/* Header */}
+        <View style={styles.header}>
+          <TouchableOpacity
+            onPress={handleBack}
+            style={[styles.backBtn, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.06)' : colors.surfaceSecondary }]}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
           >
-            <Text style={styles.rowLabel}>Reminder time</Text>
-            <View style={styles.timeWrap}>
-              <Text style={styles.timeText}>
-                {reminderTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-              </Text>
-            </View>
-          </Pressable>
-        </GlassView>
-        
-        <Text style={styles.footerText}>
-          We'll send you a gentle reminder to log your daily expenses. You can turn this off at any time.
-        </Text>
+            <Ionicons name="arrow-back" size={20} color={colors.primaryText} />
+          </TouchableOpacity>
+          <View>
+            <Text variant="h2" color={colors.primaryText}>
+              Daily Reminders
+            </Text>
+            <Text variant="caption" color={colors.secondaryText}>
+              Keep your financial logs accurate and complete
+            </Text>
+          </View>
+        </View>
 
-        {showPicker && (
-          <DateTimePicker
-            value={reminderTime}
-            mode="time"
-            display="default"
-            onChange={handleTimeChange}
-          />
-        )}
-      </View>
-    </SafeAreaView>
+        <View style={styles.content}>
+          <GlassView style={styles.card} borderRadius={radii.xl} elevation={1}>
+            {/* Toggle Row */}
+            <View style={styles.row}>
+              <View style={styles.rowLeft}>
+                <View style={[styles.iconBox, { backgroundColor: colors.accentSoft }]}>
+                  <Ionicons name="notifications-outline" size={20} color={colors.accent} />
+                </View>
+                <View>
+                  <Text variant="body" weight="600" color={colors.primaryText}>
+                    Enable Daily Reminder
+                  </Text>
+                  <Text variant="caption" color={colors.secondaryText}>
+                    Receive an alert to record daily spending
+                  </Text>
+                </View>
+              </View>
+              <Switch
+                value={enabled}
+                onValueChange={handleToggle}
+                trackColor={{ false: colors.borderSubtle, true: colors.accent }}
+                thumbColor={isDark ? '#FFF' : '#FFF'}
+              />
+            </View>
+
+            {/* Time Picker Row */}
+            {enabled && (
+              <>
+                <View style={[styles.divider, { backgroundColor: colors.borderSubtle }]} />
+                <TouchableOpacity
+                  style={styles.timeRow}
+                  onPress={() => setShowPicker(true)}
+                  activeOpacity={0.7}
+                >
+                  <View style={styles.rowLeft}>
+                    <View style={[styles.iconBox, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.05)' : colors.surfaceSecondary }]}>
+                      <Ionicons name="time-outline" size={20} color={colors.primaryText} />
+                    </View>
+                    <Text variant="body" weight="600" color={colors.primaryText}>
+                      Notification Time
+                    </Text>
+                  </View>
+                  <View style={[styles.timeBadge, { backgroundColor: colors.accentSoft }]}>
+                    <Text variant="bodySmall" weight="700" color={colors.accent}>
+                      {formatTime(reminderTime)}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              </>
+            )}
+          </GlassView>
+
+          {showPicker && (
+            <DateTimePicker
+              value={reminderTime}
+              mode="time"
+              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+              onChange={handleTimeChange}
+            />
+          )}
+
+          <GlassView style={styles.tipCard} borderRadius={radii.xl}>
+            <Ionicons name="bulb-outline" size={22} color={colors.accent} style={{ marginBottom: 6 }} />
+            <Text variant="bodySmall" color={colors.secondaryText} style={{ textAlign: 'center' }}>
+              Setting your reminder around 8:00 PM helps you capture cash purchases and offline transactions before ending the day.
+            </Text>
+          </GlassView>
+        </View>
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+  container: {
+    flex: 1,
+  },
+  safe: {
+    flex: 1,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.md,
-    marginBottom: spacing.xl,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    marginBottom: spacing.lg,
   },
   backBtn: {
-    marginRight: spacing.lg,
-  },
-  title: {
-    color: colors.accent,
-    ...typography.display,
-    fontSize: 24,
+    width: 38,
+    height: 38,
+    borderRadius: radii.md,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: spacing.md,
   },
   content: {
-    paddingHorizontal: spacing.xl,
+    paddingHorizontal: spacing.lg,
   },
   card: {
-    paddingHorizontal: spacing.lg,
+    padding: spacing.md,
+    marginBottom: spacing.xl,
   },
   row: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    minHeight: 60,
+    justifyContent: 'space-between',
+    paddingVertical: spacing.xs,
+  },
+  timeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingVertical: spacing.sm,
   },
-  rowDivider: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.glassBorder,
+  rowLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    paddingRight: spacing.sm,
   },
-  rowLabel: {
-    color: colors.accent,
-    ...typography.body,
-    fontSize: 16,
+  iconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: radii.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: spacing.md,
   },
-  timeWrap: {
-    backgroundColor: 'rgba(255,255,255,0.1)',
+  timeBadge: {
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radii.sm,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: radii.pill,
   },
-  timeText: {
-    color: colors.accent,
-    ...typography.body,
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginVertical: spacing.sm,
   },
-  footerText: {
-    color: colors.mutedText,
-    ...typography.caption,
-    marginTop: spacing.lg,
-    paddingHorizontal: spacing.sm,
-  },
-  permissionWarning: {
-    color: colors.danger,
-    fontSize: 12,
-    marginTop: 2,
+  tipCard: {
+    padding: spacing.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

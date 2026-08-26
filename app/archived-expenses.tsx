@@ -1,12 +1,16 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, Alert } from 'react-native';
+import { View, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { useFocusEffect, Stack, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
-import { colors, spacing, typography, radii } from '../src/theme/theme';
+import { useTheme } from '../src/contexts/ThemeContext';
+import { spacing, radii } from '../src/theme';
 import { GlassView } from '../src/components/ui/GlassView';
 import { ExpenseRow, ExpenseRowData } from '../src/components/ui/ExpenseRow';
+import { Text } from '../src/components/ui/Text';
+import { EmptyState } from '../src/components/ui/EmptyState';
+import { AmbientBackground } from '../src/components/ui/AmbientBackground';
 
 import { ExpenseRepository } from '../src/lib/repositories/ExpenseRepository';
 import { CategoryRepository } from '../src/lib/repositories/CategoryRepository';
@@ -15,18 +19,20 @@ import { useSession } from '../src/contexts/SessionContext';
 import { LocalExpense, LocalCategory } from '../src/types/database';
 
 export default function ArchivedExpensesScreen() {
+  const { colors, isDark } = useTheme();
   const router = useRouter();
   const [expenses, setExpenses] = useState<LocalExpense[]>([]);
   const [categories, setCategories] = useState<LocalCategory[]>([]);
   const { userId } = useSession();
 
   const load = useCallback(() => {
+    if (!userId) return;
     const catRepo = new CategoryRepository(userId);
     const expRepo = new ExpenseRepository(userId);
 
     const systemCats = catRepo.listSystemCategories();
     const userCats = catRepo.listUserCategories();
-    
+
     setCategories([...systemCats, ...userCats]);
     setExpenses(expRepo.getArchivedExpenses());
   }, [userId]);
@@ -37,32 +43,34 @@ export default function ArchivedExpensesScreen() {
     }, [load])
   );
 
-  const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+  const categoryById = useMemo(() => new Map(categories.map(c => [c.id, c])), [categories]);
 
   const handlePress = (id: string) => {
     Alert.alert(
-      "Archived Expense",
-      "Would you like to restore this expense or delete it permanently?",
+      'Archived Expense',
+      'Would you like to restore this expense or delete it permanently?',
       [
-        { text: "Cancel", style: "cancel" },
-        { 
-          text: "Delete Permanently", 
-          style: "destructive",
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete Permanently',
+          style: 'destructive',
           onPress: () => {
+            if (!userId) return;
             const repo = new ExpenseRepository(userId);
             repo.hardDelete(id);
             load();
-          }
+          },
         },
-        { 
-          text: "Restore", 
-          style: "default",
+        {
+          text: 'Restore',
+          style: 'default',
           onPress: () => {
+            if (!userId) return;
             const repo = new ExpenseRepository(userId);
             repo.restore(id);
             load();
-          }
-        }
+          },
+        },
       ]
     );
   };
@@ -81,64 +89,93 @@ export default function ArchivedExpensesScreen() {
     });
   }, [expenses, categoryById]);
 
-  return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <Stack.Screen options={{ headerShown: false }} />
-      <View style={styles.header}>
-        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))} style={styles.backBtn} hitSlop={10}>
-          <Ionicons name="arrow-back" size={24} color={colors.accent} />
-        </Pressable>
-        <Text style={styles.title}>Archived Expenses</Text>
-      </View>
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(tabs)/settings');
+    }
+  };
 
-      <ScrollView contentContainerStyle={styles.content}>
-        {rows.length === 0 ? (
-          <Text style={styles.emptyText}>No archived expenses.</Text>
-        ) : (
-          <GlassView radius={radii.md} style={styles.card}>
-            {rows.map((row, idx) => (
-              <ExpenseRow
-                key={row.id}
-                item={row}
-                showDivider={idx < rows.length - 1}
-                onPress={handlePress}
-              />
-            ))}
-          </GlassView>
-        )}
-      </ScrollView>
-    </SafeAreaView>
+  return (
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <AmbientBackground />
+      <SafeAreaView style={styles.safe} edges={['top']}>
+        <Stack.Screen options={{ headerShown: false }} />
+
+        {/* Header */}
+        <View style={styles.header}>
+          <TouchableOpacity
+            onPress={handleBack}
+            style={[styles.backBtn, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.06)' : colors.surfaceSecondary }]}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+          >
+            <Ionicons name="arrow-back" size={20} color={colors.primaryText} />
+          </TouchableOpacity>
+          <View>
+            <Text variant="h2" color={colors.primaryText}>
+              Archived Records
+            </Text>
+            <Text variant="caption" color={colors.secondaryText}>
+              Restore or permanently remove items
+            </Text>
+          </View>
+        </View>
+
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          {rows.length === 0 ? (
+            <EmptyState
+              headline="No archived transactions"
+              body="Transactions you remove will appear here for recovery."
+              icon="archive-outline"
+            />
+          ) : (
+            <GlassView style={styles.card} borderRadius={radii.xl} elevation={1}>
+              {rows.map((row, idx) => (
+                <ExpenseRow
+                  key={row.id}
+                  item={row}
+                  showDivider={idx < rows.length - 1}
+                  onPress={handlePress}
+                />
+              ))}
+            </GlassView>
+          )}
+        </ScrollView>
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+  container: {
+    flex: 1,
+  },
+  safe: {
+    flex: 1,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.md,
-    marginBottom: spacing.xl,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    marginBottom: spacing.lg,
   },
   backBtn: {
-    marginRight: spacing.lg,
-  },
-  title: {
-    color: colors.accent,
-    ...typography.display,
-    fontSize: 24,
+    width: 38,
+    height: 38,
+    borderRadius: radii.md,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: spacing.md,
   },
   content: {
-    paddingHorizontal: spacing.xl,
-    paddingBottom: spacing.xxxl,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: 40,
   },
   card: {
     paddingHorizontal: spacing.md,
-  },
-  emptyText: {
-    color: colors.mutedText,
-    ...typography.body,
-    textAlign: 'center',
-    marginTop: spacing.xxl,
   },
 });

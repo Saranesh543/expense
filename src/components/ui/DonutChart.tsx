@@ -1,8 +1,8 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import Svg, { Circle, G, Text as SvgText } from 'react-native-svg';
+import { View, StyleSheet } from 'react-native';
+import Svg, { Circle, G } from 'react-native-svg';
 import { useTheme } from '../../contexts/ThemeContext';
-import { spacing, typography } from '../../theme/theme';
+import { Text } from './Text';
 import { formatPaiseToRupees } from '../../lib/utils/money';
 
 interface DonutChartProps {
@@ -17,15 +17,13 @@ interface DonutChartProps {
   strokeWidth?: number;
 }
 
-export const DonutChart: React.FC<DonutChartProps> = ({ data, size = 200, strokeWidth = 30 }) => {
-  const { colors } = useTheme();
-  const styles = React.useMemo(() => getStyles(colors), [colors]);
+export const DonutChart: React.FC<DonutChartProps> = ({ data, size = 180, strokeWidth = 24 }) => {
+  const { colors, isDark } = useTheme();
 
   const radius = (size - strokeWidth) / 2;
   const circumference = radius * 2 * Math.PI;
 
   const total = data.reduce((sum, item) => sum + item.value, 0);
-
   let currentOffset = 0;
 
   return (
@@ -38,7 +36,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({ data, size = 200, stroke
                 cx={size / 2}
                 cy={size / 2}
                 r={radius}
-                stroke={colors.glassBorder}
+                stroke={colors.borderSubtle}
                 strokeWidth={strokeWidth}
                 fill="transparent"
               />
@@ -60,105 +58,36 @@ export const DonutChart: React.FC<DonutChartProps> = ({ data, size = 200, stroke
                     fill="transparent"
                     strokeDasharray={strokeDasharray}
                     strokeDashoffset={strokeDashoffset}
-                    strokeLinecap="round"
-                    rotation={(offset / circumference) * 360}
-                    origin={`${size / 2}, ${size / 2}`}
+                    transform={`rotate(${(offset / circumference) * 360} ${size / 2} ${size / 2})`}
+                    strokeLinecap="butt"
                   />
                 );
               })
             )}
           </G>
         </Svg>
-        <View style={styles.centerLabel}>
-          <Text style={styles.centerAmount}>{formatPaiseToRupees(total)}</Text>
-          <Text style={styles.centerText}>Spent</Text>
+        <View style={styles.centerContent} pointerEvents="none">
+          <Text variant="caption" color={colors.secondaryText}>
+            Total
+          </Text>
+          <Text variant="body" weight="700" color={colors.primaryText} numberOfLines={1}>
+            ₹{formatPaiseToRupees(total)}
+          </Text>
         </View>
       </View>
-      
-      {total > 0 && (
-        <View style={styles.legend}>
-          {data.map(item => {
-            const percentage = Math.round((item.value / total) * 100);
-            return (
-              <View key={item.id} style={styles.legendRow}>
-                <View style={styles.legendLeft}>
-                  <View style={[styles.colorDot, { backgroundColor: item.color }]} />
-                  <Text style={styles.legendLabel}>
-                    {item.icon ? `${item.icon} ` : ''}{item.label}
-                  </Text>
-                </View>
-                <View style={styles.legendRight}>
-                  <Text style={styles.legendAmount}>{formatPaiseToRupees(item.value)}</Text>
-                  <Text style={styles.legendPercent}>{percentage}%</Text>
-                </View>
-              </View>
-            );
-          })}
-        </View>
-      )}
     </View>
   );
 };
 
-const getStyles = (colors: any) => StyleSheet.create({
+const styles = StyleSheet.create({
   container: {
-    alignItems: 'center',
-    paddingVertical: spacing.md,
-  },
-  centerLabel: {
-    position: 'absolute',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  centerAmount: {
-    color: colors.accent,
-    ...typography.title,
-    fontSize: 22,
-  },
-  centerText: {
-    color: colors.mutedText,
-    ...typography.caption,
-    marginTop: 2,
-  },
-  legend: {
-    marginTop: spacing.xl,
-    width: '100%',
-    paddingHorizontal: spacing.md,
-  },
-  legendRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  centerContent: {
+    position: 'absolute',
     alignItems: 'center',
-    paddingVertical: spacing.sm,
-  },
-  legendLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  colorDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    marginRight: spacing.sm,
-  },
-  legendLabel: {
-    color: colors.accent,
-    ...typography.body,
-  },
-  legendRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  legendAmount: {
-    color: colors.accent,
-    ...typography.amount,
-    fontSize: 14,
-    marginRight: spacing.md,
-  },
-  legendPercent: {
-    color: colors.mutedText,
-    ...typography.caption,
-    width: 32,
-    textAlign: 'right',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
   },
 });

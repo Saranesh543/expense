@@ -1,22 +1,24 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { Text } from './Text';
-import { colors, radii, spacing } from '../../theme/theme';
+import { radii, spacing } from '../../theme';
 import { LocalCategory } from '../../types/database';
 import { formatPaiseToRupees } from '../../lib/utils/money';
+import { useTheme } from '../../contexts/ThemeContext';
 
-// Colors for category icons & progress bars
 const CATEGORY_COLORS: Record<string, string> = {
-  food: '#F0A83A',
-  transport: '#D94B4B',
-  entertainment: '#9C27B0',
-  shopping: '#E91E63',
-  bills: '#FFC107',
-  health: '#4CAF50',
+  food: '#F59E0B',
+  transport: '#3B82F6',
+  entertainment: '#A855F7',
+  shopping: '#EC4899',
+  bills: '#EF4444',
+  health: '#10B981',
+  groceries: '#10B981',
+  utilities: '#6366F1',
 };
 
-function getCategoryColor(name: string): string {
-  return CATEGORY_COLORS[name?.toLowerCase()] ?? '#6B6B6B';
+function getCategoryColor(name: string, defaultAccent: string): string {
+  return CATEGORY_COLORS[name?.toLowerCase()] ?? defaultAccent;
 }
 
 interface CategoryRowProps {
@@ -32,31 +34,63 @@ export const CategoryRow: React.FC<CategoryRowProps> = ({
   totalSpent,
   isLast = false,
 }) => {
+  const { colors, isDark } = useTheme();
+
   const icon = category?.icon ?? '💰';
   const name = category?.name ?? 'Category';
-  const color = getCategoryColor(name);
+  const color = getCategoryColor(name, colors.accent);
   const percentage = totalSpent > 0 ? Math.round((amount / totalSpent) * 100) : 0;
   const amountStr = `₹${formatPaiseToRupees(amount)}`;
 
   return (
-    <View style={[styles.row, !isLast && styles.separator]}>
+    <View
+      style={[
+        styles.row,
+        !isLast && {
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: colors.borderSubtle,
+        },
+      ]}
+    >
       <View style={styles.iconContainer}>
-        <View style={styles.iconBubble}>
+        <View
+          style={[
+            styles.iconBubble,
+            {
+              backgroundColor: isDark ? 'rgba(255, 255, 255, 0.05)' : colors.surfaceSecondary,
+              borderColor: colors.borderSubtle,
+            },
+          ]}
+        >
           <Text style={styles.icon}>{icon}</Text>
         </View>
       </View>
 
       <View style={styles.mainContent}>
         <View style={styles.headerRow}>
-          <Text variant="label" style={styles.name}>{name}</Text>
+          <Text variant="body" weight="600" color={colors.primaryText} numberOfLines={1} style={{ flex: 1 }}>
+            {name}
+          </Text>
           <View style={styles.statsRow}>
-            <Text variant="label" style={styles.amount}>{amountStr}</Text>
-            <Text variant="caption" style={styles.percentage}>{percentage}%</Text>
+            <Text variant="amount" weight="700" color={colors.primaryText}>
+              {amountStr}
+            </Text>
+            <Text variant="caption" weight="600" color={colors.mutedText} style={{ marginLeft: 6 }}>
+              {percentage}%
+            </Text>
           </View>
         </View>
-        
-        <View style={styles.progressTrack}>
-          <View style={[styles.progressFill, { backgroundColor: color, width: `${percentage}%` }]} />
+
+        <View style={[styles.progressTrack, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)' }]}>
+          <View
+            style={[
+              styles.progressFill,
+              {
+                backgroundColor: color,
+                width: `${Math.min(Math.max(percentage, 2), 100)}%`,
+              },
+            ]}
+          />
         </View>
       </View>
     </View>
@@ -68,64 +102,42 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: spacing.md,
-  },
-  separator: {
-    borderBottomWidth: 1,
-    borderBottomColor: colors.glassBorder,
+    paddingHorizontal: spacing.xs,
   },
   iconContainer: {
     marginRight: spacing.md,
   },
   iconBubble: {
-    width: 44,
-    height: 44,
+    width: 42,
+    height: 42,
     borderRadius: radii.md,
-    backgroundColor: colors.surfaceSecondary,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
   },
   icon: {
-    fontSize: 20,
+    fontSize: 18,
   },
   mainContent: {
     flex: 1,
-    justifyContent: 'center',
   },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: spacing.xs,
+    marginBottom: spacing.xs + 2,
   },
   statsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  name: {
-    color: colors.primaryText,
-    fontSize: 16,
-  },
-  amount: {
-    color: colors.primaryText,
-    fontSize: 16,
-  },
-  percentage: {
-    color: colors.secondaryText,
-    fontSize: 14,
-    minWidth: 32,
-    textAlign: 'right',
+    alignItems: 'baseline',
   },
   progressTrack: {
-    height: 4,
-    backgroundColor: colors.surfaceSecondary,
-    borderRadius: 2,
+    height: 5,
+    borderRadius: 2.5,
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
-    borderRadius: 2,
+    borderRadius: 2.5,
   },
 });

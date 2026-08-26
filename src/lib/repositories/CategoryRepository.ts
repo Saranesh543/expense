@@ -11,6 +11,14 @@ export class CategoryRepository {
     this.userId = userId;
   }
 
+  list(): LocalCategory[] {
+    const db = getDB();
+    return db.getAllSync<LocalCategory>(
+      `SELECT * FROM categories WHERE (user_id = ? OR is_system = 1) AND deleted_at IS NULL ORDER BY name ASC`,
+      [this.userId]
+    );
+  }
+
   listSystemCategories(): LocalCategory[] {
     const db = getDB();
     return db.getAllSync<LocalCategory>(

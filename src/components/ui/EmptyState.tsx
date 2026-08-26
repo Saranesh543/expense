@@ -1,45 +1,70 @@
 import React from 'react';
 import {
   View,
-  Text,
   TouchableOpacity,
   StyleSheet,
   ViewStyle,
 } from 'react-native';
-import { colors, typography, spacing, radius } from '../../theme/theme';
+import { Text } from './Text';
+import { useTheme } from '../../contexts/ThemeContext';
+import { spacing, radii } from '../../theme';
+import { Ionicons } from '@expo/vector-icons';
 
 interface EmptyStateProps {
-  /** Primary headline */
   headline?: string;
-  /** Supporting body text */
   body?: string;
-  /** Optional CTA button label */
   ctaLabel?: string;
   onCta?: () => void;
+  icon?: keyof typeof Ionicons.glyphMap;
   style?: ViewStyle;
 }
 
 export const EmptyState: React.FC<EmptyStateProps> = ({
   headline = 'Nothing logged yet',
-  body = 'Your spending story starts with the\nfirst expense you add.',
+  body = 'Your financial journey starts with your first expense.',
   ctaLabel,
   onCta,
+  icon = 'wallet-outline',
   style,
 }) => {
+  const { colors, isDark } = useTheme();
+
   return (
     <View style={[styles.container, style]}>
-      <Text style={styles.orb}>◎</Text>
-      <Text style={styles.headline}>{headline}</Text>
-      <Text style={styles.body}>{body}</Text>
+      <View
+        style={[
+          styles.iconCircle,
+          {
+            backgroundColor: isDark ? 'rgba(255, 255, 255, 0.05)' : colors.surfaceSecondary,
+            borderColor: colors.borderSubtle,
+          },
+        ]}
+      >
+        <Ionicons name={icon} size={32} color={colors.accent} />
+      </View>
+      <Text variant="title" weight="700" color={colors.primaryText} style={styles.headline}>
+        {headline}
+      </Text>
+      <Text variant="body" color={colors.secondaryText} style={styles.body}>
+        {body}
+      </Text>
       {ctaLabel && onCta ? (
         <TouchableOpacity
-          style={styles.cta}
+          style={[
+            styles.cta,
+            {
+              backgroundColor: colors.accent,
+              shadowColor: colors.accent,
+            },
+          ]}
           onPress={onCta}
           accessibilityRole="button"
           accessibilityLabel={ctaLabel}
-          hitSlop={{ top: 8, bottom: 8, left: 16, right: 16 }}
+          activeOpacity={0.88}
         >
-          <Text style={styles.ctaLabel}>{ctaLabel}</Text>
+          <Text variant="button" color={colors.textOnAccent}>
+            {ctaLabel}
+          </Text>
         </TouchableOpacity>
       ) : null}
     </View>
@@ -49,40 +74,35 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
 const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
-    paddingVertical: spacing[40],
-    paddingHorizontal: spacing[24],
+    paddingVertical: spacing.xxxl,
+    paddingHorizontal: spacing.xl,
   },
-  orb: {
-    fontSize: 40,
-    color: colors.mutedText,
-    marginBottom: spacing[16],
-    opacity: 0.5,
+  iconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.lg,
+    borderWidth: 1,
   },
   headline: {
-    fontSize: typography.size.md,
-    fontWeight: typography.weight.semibold as any,
-    color: colors.secondaryText,
+    marginBottom: spacing.xs,
     textAlign: 'center',
-    marginBottom: spacing[8],
   },
   body: {
-    fontSize: typography.size.sm,
-    color: colors.mutedText,
     textAlign: 'center',
-    lineHeight: typography.size.sm * 1.6,
+    marginBottom: spacing.xl,
+    maxWidth: 280,
+    lineHeight: 20,
   },
   cta: {
-    marginTop: spacing[20],
-    paddingHorizontal: spacing[20],
-    paddingVertical: 10,
-    borderRadius: radius[32],
-    backgroundColor: colors.accent,
-    borderWidth: 1,
-    borderColor: `${colors.accent}40`,
-  } as ViewStyle,
-  ctaLabel: {
-    fontSize: typography.size.sm,
-    fontWeight: typography.weight.semibold as any,
-    color: colors.accent,
+    paddingVertical: spacing.md - 2,
+    paddingHorizontal: spacing.xxl,
+    borderRadius: radii.md,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
   },
 });

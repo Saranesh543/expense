@@ -1,47 +1,44 @@
-import React, { useState, useMemo, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Alert, Platform } from 'react-native';
+import React, { useState, useCallback } from 'react';
+import { View, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, Platform } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
-import { colors, spacing, typography, radii } from '../src/theme/theme';
+import { useTheme } from '../src/contexts/ThemeContext';
+import { spacing, radii, shadows } from '../src/theme';
 import { GlassView } from '../src/components/ui/GlassView';
+import { Text } from '../src/components/ui/Text';
+import { AmbientBackground } from '../src/components/ui/AmbientBackground';
 
 import { ExpenseRepository } from '../src/lib/repositories/ExpenseRepository';
 import { CategoryRepository } from '../src/lib/repositories/CategoryRepository';
 import { useSession } from '../src/contexts/SessionContext';
-import { LocalExpense } from '../src/types/database';
 import DateTimePicker from '@react-native-community/datetimepicker';
 
 type ExportPeriod = 'this_month' | 'last_month' | 'custom';
 
 export default function ExportDataScreen() {
+  const { colors, isDark } = useTheme();
   const [period, setPeriod] = useState<ExportPeriod>('this_month');
   const [startDate, setStartDate] = useState(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [endDate, setEndDate] = useState(new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0));
   const [showPicker, setShowPicker] = useState<'start' | 'end' | null>(null);
   
-  const [format] = useState<'csv' | 'pdf'>('csv');
   const [isExporting, setIsExporting] = useState(false);
   const router = useRouter();
   const { userId } = useSession();
 
   const handleExport = useCallback(async () => {
+    if (!userId) return;
     setIsExporting(true);
     try {
-      if (format === 'pdf') {
-        Alert.alert('Not Supported', 'PDF export requires additional dependencies. Only CSV is currently supported.');
-        setIsExporting(false);
-        return;
-      }
-
       const expRepo = new ExpenseRepository(userId);
       const catRepo = new CategoryRepository(userId);
       
       const now = new Date();
-      let queryStart, queryEnd;
+      let queryStart: Date, queryEnd: Date;
 
       if (period === 'this_month') {
         queryStart = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -58,210 +55,256 @@ export default function ExportDataScreen() {
       
       const sysCats = catRepo.listSystemCategories();
       const userCats = catRepo.listUserCategories();
-      const catMap = new Map([...sysCats, ...userCats].map(c => [c.id, c.name]));
+      const allCats = [...sysCats, ...userCats];
+      const catMap = new Map<string, string>();
+      allCats.forEach(c => catMap.set(c.id, c.name));
 
-      // Build CSV
-      const rows = [];
-      rows.push(['Date', 'Time', 'Amount', 'Category', 'Note'].join(','));
-      
+      let csvContent = 'ID,Date,Amount (INR),Category,Note\n';
       expenses.forEach(e => {
-        const d = new Date(e.transaction_date);
-        const dateStr = d.toLocaleDateString();
-        const timeStr = d.toLocaleTimeString();
+        const catName = catMap.get(e.category_id) || 'Uncategorized';
+        const dateStr = new Date(e.transaction_date).toISOString().split('T')[0];
         const amountStr = (e.amount / 100).toFixed(2);
-        const catName = catMap.get(e.category_id) || 'Unknown';
-        
-        // Escape quotes and wrap in quotes to handle commas in notes/names
-        const escapeCSV = (str: string) => `"${str.replace(/"/g, '""')}"`;
-        
-        const noteStr = e.note ? escapeCSV(e.note) : '';
-        const catSafe = escapeCSV(catName);
-        
-        rows.push([dateStr, timeStr, amountStr, catSafe, noteStr].join(','));
+        const noteClean = (e.note || '').replace(/"/g, '""');
+        csvContent += `"${e.id}","${dateStr}",${amountStr},"${catName}","${noteClean}"\n`;
       });
 
-      const csvContent = rows.join('\n');
-      
-      const fileName = `ExpenseReport_${queryStart.getTime()}.csv`;
-      const fileUri = `${FileSystem.documentDirectory}${fileName}`;
-      
-      await FileSystem.writeAsStringAsync(fileUri, csvContent, { encoding: FileSystem.EncodingType.UTF8 });
-      
+      const fileName = `expenses_export_${new Date().toISOString().slice(0, 10)}.csv`;
+      const filePath = `${FileSystem.documentDirectory}${fileName}`;
+
+      await FileSystem.writeAsStringAsync(filePath, csvContent, { encoding: FileSystem.EncodingType.UTF8 });
+
       if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(fileUri, { mimeType: 'text/csv', dialogTitle: 'Export Expenses' });
+        await Sharing.shareAsync(filePath, {
+          mimeType: 'text/csv',
+          dialogTitle: 'Export Expenses CSV',
+          UTI: 'public.comma-separated-values-text',
+        });
       } else {
-        Alert.alert('Sharing Unavailable', 'File sharing is not available on this device.');
+        Alert.alert('Sharing Unavailable', 'Export saved to local device filesystem.');
       }
     } catch (e: any) {
-      Alert.alert('Export Failed', e.message || 'An error occurred during export.');
+      console.error(e);
+      Alert.alert('Export Failed', e.message || 'Could not export expense records.');
     } finally {
       setIsExporting(false);
     }
-  }, [period, startDate, endDate, format, userId]);
+  }, [period, startDate, endDate, userId]);
+
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(tabs)/settings');
+    }
+  };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <Stack.Screen options={{ headerShown: false }} />
-      <View style={styles.header}>
-        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))} style={styles.backBtn} hitSlop={10}>
-          <Ionicons name="arrow-back" size={24} color={colors.accent} />
-        </Pressable>
-        <Text style={styles.title}>Export Data</Text>
-      </View>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <AmbientBackground />
+      <SafeAreaView style={styles.safe} edges={['top']}>
+        <Stack.Screen options={{ headerShown: false }} />
 
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.sectionLabel}>Period</Text>
-        <GlassView radius={radii.lg} style={styles.card}>
-          <Pressable style={[styles.row, styles.rowDivider]} onPress={() => setPeriod('this_month')}>
-            <Text style={styles.rowLabel}>This month</Text>
-            {period === 'this_month' && <Ionicons name="checkmark" size={20} color={colors.accent} />}
-          </Pressable>
-          <Pressable style={[styles.row, styles.rowDivider]} onPress={() => setPeriod('last_month')}>
-            <Text style={styles.rowLabel}>Last month</Text>
-            {period === 'last_month' && <Ionicons name="checkmark" size={20} color={colors.accent} />}
-          </Pressable>
-          <Pressable style={styles.row} onPress={() => setPeriod('custom')}>
-            <Text style={styles.rowLabel}>Custom range</Text>
-            {period === 'custom' && <Ionicons name="checkmark" size={20} color={colors.accent} />}
-          </Pressable>
-        </GlassView>
-
-        {period === 'custom' && (
-          <View style={styles.customDateRow}>
-            <View style={{ flex: 1, marginRight: spacing.sm }}>
-              <Text style={styles.sectionLabel}>Start Date</Text>
-              <Pressable style={styles.datePickerBtn} onPress={() => setShowPicker('start')}>
-                <Text style={styles.datePickerText}>{startDate.toLocaleDateString()}</Text>
-              </Pressable>
-            </View>
-            <View style={{ flex: 1, marginLeft: spacing.sm }}>
-              <Text style={styles.sectionLabel}>End Date</Text>
-              <Pressable style={styles.datePickerBtn} onPress={() => setShowPicker('end')}>
-                <Text style={styles.datePickerText}>{endDate.toLocaleDateString()}</Text>
-              </Pressable>
-            </View>
+        {/* Header */}
+        <View style={styles.header}>
+          <TouchableOpacity
+            onPress={handleBack}
+            style={[styles.backBtn, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.06)' : colors.surfaceSecondary }]}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+          >
+            <Ionicons name="arrow-back" size={20} color={colors.primaryText} />
+          </TouchableOpacity>
+          <View>
+            <Text variant="h2" color={colors.primaryText}>
+              Export Data
+            </Text>
+            <Text variant="caption" color={colors.secondaryText}>
+              Download transactions as structured CSV
+            </Text>
           </View>
-        )}
+        </View>
 
-        {showPicker && (
-          <DateTimePicker
-            value={showPicker === 'start' ? startDate : endDate}
-            mode="date"
-            display="default"
-            onChange={(event, date) => {
-              const currentPicker = showPicker;
-              setShowPicker(Platform.OS === 'ios' ? showPicker : null);
-              if (date) {
-                if (currentPicker === 'start') setStartDate(date);
-                else setEndDate(date);
-              }
-            }}
-          />
-        )}
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          {/* Time Range selection */}
+          <Text variant="label" color={colors.secondaryText} style={styles.sectionLabel}>
+            SELECT TIMEFRAME
+          </Text>
 
-        <Text style={[styles.sectionLabel, { marginTop: spacing.xl }]}>Format</Text>
-        <GlassView radius={radii.lg} style={styles.card}>
-          <View style={[styles.row, styles.rowDivider]}>
-            <Text style={styles.rowLabel}>CSV (Spreadsheet)</Text>
-            {format === 'csv' && <Ionicons name="checkmark" size={20} color={colors.accent} />}
-          </View>
-          <View style={styles.row}>
-            <Text style={[styles.rowLabel, { opacity: 0.5 }]}>PDF (Coming soon)</Text>
-          </View>
-        </GlassView>
+          <GlassView style={styles.card} borderRadius={radii.xl} elevation={1}>
+            {(
+              [
+                { key: 'this_month', label: 'This Month' },
+                { key: 'last_month', label: 'Last Month' },
+                { key: 'custom', label: 'Custom Range' },
+              ] as const
+            ).map((opt, idx) => (
+              <View key={opt.key}>
+                <TouchableOpacity
+                  style={styles.radioRow}
+                  onPress={() => setPeriod(opt.key)}
+                  activeOpacity={0.7}
+                >
+                  <View style={styles.rowLeft}>
+                    <Ionicons
+                      name={period === opt.key ? 'radio-button-on' : 'radio-button-off'}
+                      size={20}
+                      color={period === opt.key ? colors.accent : colors.mutedText}
+                      style={{ marginRight: spacing.md }}
+                    />
+                    <Text variant="body" weight="600" color={colors.primaryText}>
+                      {opt.label}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+                {idx < 2 && <View style={[styles.divider, { backgroundColor: colors.borderSubtle }]} />}
+              </View>
+            ))}
+          </GlassView>
 
-        <Pressable
-          onPress={handleExport}
-          disabled={isExporting}
-          style={({ pressed }) => [
-            styles.exportBtn,
-            pressed && { opacity: 0.8 },
-            isExporting && { opacity: 0.6 }
-          ]}
-        >
-          {isExporting ? (
-            <ActivityIndicator color="#1A1509" />
-          ) : (
-            <Text style={styles.exportBtnText}>Generate Export</Text>
+          {/* Custom Date Range Picker */}
+          {period === 'custom' && (
+            <GlassView style={[styles.card, { marginTop: spacing.md }]} borderRadius={radii.xl} elevation={1}>
+              <View style={styles.customDateRow}>
+                <TouchableOpacity
+                  style={[styles.dateBox, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}
+                  onPress={() => setShowPicker('start')}
+                >
+                  <Text variant="caption" color={colors.mutedText}>Start Date</Text>
+                  <Text variant="body" weight="600" color={colors.primaryText} style={{ marginTop: 2 }}>
+                    {startDate.toLocaleDateString()}
+                  </Text>
+                </TouchableOpacity>
+
+                <Ionicons name="arrow-forward" size={16} color={colors.mutedText} />
+
+                <TouchableOpacity
+                  style={[styles.dateBox, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}
+                  onPress={() => setShowPicker('end')}
+                >
+                  <Text variant="caption" color={colors.mutedText}>End Date</Text>
+                  <Text variant="body" weight="600" color={colors.primaryText} style={{ marginTop: 2 }}>
+                    {endDate.toLocaleDateString()}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </GlassView>
           )}
-        </Pressable>
-      </ScrollView>
-    </SafeAreaView>
+
+          {showPicker && (
+            <DateTimePicker
+              value={showPicker === 'start' ? startDate : endDate}
+              mode="date"
+              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+              onChange={(event, date) => {
+                setShowPicker(null);
+                if (date) {
+                  if (showPicker === 'start') setStartDate(date);
+                  else setEndDate(date);
+                }
+              }}
+            />
+          )}
+
+          {/* Export CTA Button */}
+          <TouchableOpacity
+            style={[
+              styles.exportBtn,
+              {
+                backgroundColor: colors.accent,
+                shadowColor: colors.accent,
+                opacity: isExporting ? 0.7 : 1,
+              },
+              shadows.glow(colors.accentGlow),
+            ]}
+            onPress={handleExport}
+            disabled={isExporting}
+            activeOpacity={0.88}
+          >
+            {isExporting ? (
+              <ActivityIndicator color={colors.textOnAccent} />
+            ) : (
+              <>
+                <Ionicons name="cloud-download-outline" size={20} color={colors.textOnAccent} style={{ marginRight: 8 }} />
+                <Text variant="body" weight="700" color={colors.textOnAccent}>
+                  Generate & Export CSV
+                </Text>
+              </>
+            )}
+          </TouchableOpacity>
+        </ScrollView>
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+  container: {
+    flex: 1,
+  },
+  safe: {
+    flex: 1,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.md,
-    marginBottom: spacing.xl,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    marginBottom: spacing.lg,
   },
   backBtn: {
-    marginRight: spacing.lg,
+    width: 38,
+    height: 38,
+    borderRadius: radii.md,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: spacing.md,
   },
-  title: {
-    color: colors.accent,
-    ...typography.display,
-    fontSize: 24,
+  content: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: 40,
   },
-  content: { paddingBottom: spacing.xxxl },
   sectionLabel: {
-    color: colors.mutedText,
-    ...typography.label,
-    paddingHorizontal: spacing.xl,
-    marginBottom: spacing.sm,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    marginBottom: spacing.xs,
+    marginLeft: spacing.xs,
   },
   card: {
-    marginHorizontal: spacing.xl,
-    paddingHorizontal: spacing.lg,
+    padding: spacing.sm,
   },
-  row: {
+  radioRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    minHeight: 52,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.sm,
   },
-  rowDivider: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.glassBorder,
+  rowLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
-  rowLabel: {
-    color: colors.accent,
-    ...typography.body,
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: spacing.sm,
   },
   customDateRow: {
     flexDirection: 'row',
-    marginHorizontal: spacing.xl,
-    marginTop: spacing.md,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: spacing.xs,
   },
-  datePickerBtn: {
-    backgroundColor: colors.glassFill,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
+  dateBox: {
+    flex: 1,
+    padding: spacing.md,
     borderRadius: radii.md,
-    height: 48,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-  },
-  datePickerText: {
-    color: colors.accent,
-    ...typography.body,
+    borderWidth: 1,
   },
   exportBtn: {
-    backgroundColor: colors.accent,
-    borderRadius: radii.lg,
-    marginHorizontal: spacing.xl,
-    marginTop: spacing.xxxl,
+    flexDirection: 'row',
     height: 52,
+    borderRadius: radii.lg,
     alignItems: 'center',
     justifyContent: 'center',
+    marginTop: spacing.xxl,
   },
-  exportBtnText: {
-    color: '#1A1509',
-    fontSize: 16,
-    fontWeight: '600',
-  }
 });

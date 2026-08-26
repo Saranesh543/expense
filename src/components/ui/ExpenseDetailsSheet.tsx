@@ -2,45 +2,44 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import {
   Modal,
   View,
-  Text,
   TextInput,
-  Pressable,
+  TouchableOpacity,
   StyleSheet,
   Animated,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
-  Alert
+  Alert,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { GlassView } from './GlassView';
 import { CategoryChip } from './CategoryChip';
-import { colors, spacing, typography, radii, motion } from '../../../src/theme/theme';
-
+import { Text } from './Text';
+import { spacing, radii, motion } from '../../theme';
 import { parseInputToPaise } from '../../lib/utils/money';
 import { CategoryRepository } from '../../lib/repositories/CategoryRepository';
 import { ExpenseRepository } from '../../lib/repositories/ExpenseRepository';
 import { useSession } from '../../contexts/SessionContext';
+import { useTheme } from '../../contexts/ThemeContext';
+import { Ionicons } from '@expo/vector-icons';
 
 type Category = { id: string; name: string; icon?: string };
 
 type Props = {
-  visible: boolean;
   expenseId: string | null;
   onClose: () => void;
-  onSaved: () => void;
-  onDeleted: () => void;
 };
 
-export function ExpenseDetailsSheet({ visible, expenseId, onClose, onSaved, onDeleted }: Props) {
+export function ExpenseDetailsSheet({ expenseId, onClose }: Props) {
+  const { colors, isDark } = useTheme();
   const [amountText, setAmountText] = useState('');
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [date, setDate] = useState(new Date());
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [note, setNote] = useState('');
-  
+
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,17 +48,23 @@ export function ExpenseDetailsSheet({ visible, expenseId, onClose, onSaved, onDe
   const amountInputRef = useRef<TextInput>(null);
   const translateY = useRef(new Animated.Value(400)).current;
 
+  const visible = Boolean(expenseId);
+
   useEffect(() => {
-    if (visible && expenseId) {
+    if (visible && expenseId && userId) {
       const catRepo = new CategoryRepository(userId);
       const systemCats = catRepo.listSystemCategories();
       const userCats = catRepo.listUserCategories();
-      const cats = [...systemCats, ...userCats].map(c => ({ id: c.id, name: c.name, icon: c.icon || undefined }));
+      const cats = [...systemCats, ...userCats].map(c => ({
+        id: c.id,
+        name: c.name,
+        icon: c.icon || undefined,
+      }));
       setCategories(cats);
 
       const expRepo = new ExpenseRepository(userId);
       const expense = expRepo.getById(expenseId);
-      
+
       if (expense) {
         setAmountText((expense.amount / 100).toString());
         setSelectedCategoryId(expense.category_id);
@@ -71,7 +76,7 @@ export function ExpenseDetailsSheet({ visible, expenseId, onClose, onSaved, onDe
       Animated.timing(translateY, {
         toValue: 0,
         duration: motion.base,
-        useNativeDriver: false,
+        useNativeDriver: true,
       }).start();
     } else {
       translateY.setValue(400);
@@ -85,7 +90,7 @@ export function ExpenseDetailsSheet({ visible, expenseId, onClose, onSaved, onDe
   }, [onClose]);
 
   const handleSave = useCallback(async () => {
-    if (!expenseId) return;
+    if (!expenseId || !userId) return;
     setError(null);
 
     if (!selectedCategoryId) {
@@ -116,63 +121,89 @@ export function ExpenseDetailsSheet({ visible, expenseId, onClose, onSaved, onDe
       });
 
       setIsEditing(false);
-      onSaved();
+      onClose();
     } catch (e) {
       setError('Could not update expense.');
     } finally {
       setSaving(false);
     }
-  }, [expenseId, amountText, selectedCategoryId, note, date, onSaved, userId]);
+  }, [expenseId, amountText, selectedCategoryId, note, date, onClose, userId]);
+
+  const executeDelete = useCallback(() => {
+    if (!expenseId || !userId) return;
+    try {
+      const expRepo = new ExpenseRepository(userId);
+      expRepo.archive(expenseId);
+      onClose();
+    } catch (e) {
+      setError('Could not delete expense.');
+    }
+  }, [expenseId, onClose, userId]);
 
   const handleDelete = useCallback(() => {
-    if (!expenseId) return;
-    Alert.alert(
-      "Delete Expense",
-      "Are you sure you want to delete this expense?",
-      [
-        { text: "Cancel", style: "cancel" },
-        { 
-          text: "Delete", 
-          style: "destructive",
-          onPress: () => {
-            try {
-              const expRepo = new ExpenseRepository(userId);
-              expRepo.archive(expenseId);
-              onDeleted();
-              onClose();
-            } catch (e) {
-              setError('Could not delete expense.');
-            }
-          }
-        }
-      ]
-    );
-  }, [expenseId, onDeleted, onClose, userId]);
+    if (!expenseId || !userId) return;
+    if (Platform.OS === 'web') {
+      executeDelete();
+      return;
+    }
+    Alert.alert('Delete Expense', 'Are you sure you want to delete this expense?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: executeDelete,
+      },
+    ]);
+  }, [expenseId, executeDelete, userId]);
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={handleClose}>
-      <Pressable style={styles.scrim} onPress={handleClose} />
+      <TouchableOpacity style={styles.scrim} activeOpacity={1} onPress={handleClose} />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.sheetWrap}
         pointerEvents="box-none"
       >
         <Animated.View style={{ transform: [{ translateY }] }}>
-          <GlassView variant="strong" radius={radii.xl} intensity={40} style={styles.sheet}>
-            <View style={styles.handle} />
+          <GlassView
+            style={[
+              styles.sheet,
+              {
+                backgroundColor: colors.surfaceElevated,
+                borderColor: colors.borderSubtle,
+              },
+            ]}
+            borderRadius={radii.xxl}
+            elevation={3}
+          >
+            <View style={[styles.handle, { backgroundColor: colors.borderSubtle }]} />
 
             <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               <View style={styles.headerRow}>
-                <Text style={styles.amountLabel}>Amount</Text>
-                {!isEditing && (
-                  <Pressable onPress={() => { setIsEditing(true); setTimeout(() => amountInputRef.current?.focus(), 100); }}>
-                    <Text style={styles.editLabel}>Edit</Text>
-                  </Pressable>
-                )}
+                <Text variant="h2" color={colors.primaryText}>
+                  Transaction Details
+                </Text>
+                {!isEditing ? (
+                  <TouchableOpacity
+                    onPress={() => {
+                      setIsEditing(true);
+                      setTimeout(() => amountInputRef.current?.focus(), 100);
+                    }}
+                    style={[styles.editBtn, { backgroundColor: colors.accentSoft }]}
+                  >
+                    <Ionicons name="pencil" size={14} color={colors.accent} style={{ marginRight: 4 }} />
+                    <Text variant="caption" weight="700" color={colors.accent}>
+                      Edit
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
               </View>
 
-              <View style={styles.amountRow}>
-                <Text style={styles.currencySign}>₹</Text>
+              {/* Amount Display / Edit */}
+              <View style={[styles.amountRow, { borderBottomColor: colors.borderSubtle }]}>
+                <Text variant="heroAmount" color={colors.accent} style={{ marginRight: 6 }}>
+                  ₹
+                </Text>
                 <TextInput
                   ref={amountInputRef}
                   value={amountText}
@@ -180,19 +211,22 @@ export function ExpenseDetailsSheet({ visible, expenseId, onClose, onSaved, onDe
                   keyboardType="decimal-pad"
                   placeholder="0"
                   placeholderTextColor={colors.mutedText}
-                  style={styles.amountInput}
+                  style={[styles.amountInput, { color: colors.primaryText }]}
                   returnKeyType="done"
                   editable={isEditing}
                 />
               </View>
 
-              <Text style={styles.sectionLabel}>Category</Text>
+              {/* Category Chips */}
+              <Text variant="label" color={colors.secondaryText} style={styles.sectionLabel}>
+                CATEGORY
+              </Text>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.chipsRow}
               >
-                {categories.map((c) => (
+                {categories.map(c => (
                   <CategoryChip
                     key={c.id}
                     id={c.id}
@@ -204,18 +238,35 @@ export function ExpenseDetailsSheet({ visible, expenseId, onClose, onSaved, onDe
                 ))}
               </ScrollView>
 
-              <Text style={styles.sectionLabel}>Date</Text>
-              <Pressable 
-                style={[styles.dateChip, !isEditing && styles.dateChipDisabled]} 
+              {/* Date Selector */}
+              <Text variant="label" color={colors.secondaryText} style={styles.sectionLabel}>
+                TRANSACTION DATE
+              </Text>
+              <TouchableOpacity
+                style={[
+                  styles.dateChip,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.borderSubtle,
+                  },
+                  !isEditing && styles.dateChipDisabled,
+                ]}
                 onPress={() => isEditing && setShowDatePicker(true)}
+                disabled={!isEditing}
               >
-                <Text style={styles.dateChipText}>
+                <Ionicons name="calendar-outline" size={16} color={colors.accent} style={{ marginRight: 8 }} />
+                <Text variant="bodySmall" weight="600" color={colors.primaryText}>
                   {date.toDateString() === new Date().toDateString()
                     ? 'Today'
-                    : date.toLocaleDateString()}
+                    : date.toLocaleDateString('en-US', {
+                        weekday: 'short',
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                      })}
                 </Text>
-              </Pressable>
-              
+              </TouchableOpacity>
+
               {showDatePicker && isEditing && (
                 <DateTimePicker
                   value={date}
@@ -229,53 +280,89 @@ export function ExpenseDetailsSheet({ visible, expenseId, onClose, onSaved, onDe
                 />
               )}
 
-              <Text style={styles.sectionLabel}>Note</Text>
+              {/* Note */}
+              <Text variant="label" color={colors.secondaryText} style={styles.sectionLabel}>
+                NOTE / MERCHANT
+              </Text>
               <TextInput
                 value={note}
                 onChangeText={setNote}
-                placeholder={isEditing ? "e.g. Lunch with team" : "No note"}
+                placeholder={isEditing ? 'e.g. Lunch with team' : 'No note added'}
                 placeholderTextColor={colors.mutedText}
-                style={[styles.noteInput, !isEditing && styles.noteInputDisabled]}
+                style={[
+                  styles.noteInput,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.borderSubtle,
+                    color: colors.primaryText,
+                  },
+                  !isEditing && styles.noteInputDisabled,
+                ]}
                 maxLength={140}
                 editable={isEditing}
               />
 
-              {error ? <Text style={styles.errorText}>{error}</Text> : null}
+              {error ? (
+                <Text variant="caption" color={colors.danger} style={{ marginTop: spacing.sm }}>
+                  {error}
+                </Text>
+              ) : null}
 
               {isEditing ? (
                 <View style={styles.actionsRow}>
-                  <Pressable
+                  <TouchableOpacity
                     onPress={() => setIsEditing(false)}
-                    style={styles.cancelButton}
+                    style={[
+                      styles.cancelButton,
+                      {
+                        backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : colors.surfaceSecondary,
+                        borderColor: colors.borderSubtle,
+                      },
+                    ]}
+                    activeOpacity={0.8}
                   >
-                    <Text style={styles.cancelButtonText}>Cancel</Text>
-                  </Pressable>
-                  <Pressable
+                    <Text variant="body" weight="600" color={colors.secondaryText}>
+                      Cancel
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
                     onPress={handleSave}
                     disabled={saving}
-                    style={({ pressed }) => [
+                    style={[
                       styles.saveButton,
-                      pressed && { opacity: 0.85 },
-                      saving && { opacity: 0.6 },
+                      {
+                        backgroundColor: colors.accent,
+                        opacity: saving ? 0.7 : 1,
+                      },
                     ]}
+                    activeOpacity={0.8}
                   >
                     {saving ? (
-                      <ActivityIndicator color="#1A1509" />
+                      <ActivityIndicator color={colors.textOnAccent} />
                     ) : (
-                      <Text style={styles.saveButtonText}>Save changes</Text>
+                      <Text variant="body" weight="700" color={colors.textOnAccent}>
+                        Save Changes
+                      </Text>
                     )}
-                  </Pressable>
+                  </TouchableOpacity>
                 </View>
               ) : (
-                <Pressable
+                <TouchableOpacity
                   onPress={handleDelete}
-                  style={({ pressed }) => [
+                  style={[
                     styles.deleteButton,
-                    pressed && { opacity: 0.85 },
+                    {
+                      backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                      borderColor: 'rgba(239, 68, 68, 0.25)',
+                    },
                   ]}
+                  activeOpacity={0.8}
                 >
-                  <Text style={styles.deleteButtonText}>Delete expense</Text>
-                </Pressable>
+                  <Ionicons name="trash-outline" size={16} color={colors.danger} style={{ marginRight: 6 }} />
+                  <Text variant="body" weight="600" color={colors.danger}>
+                    Delete Transaction
+                  </Text>
+                </TouchableOpacity>
               )}
             </ScrollView>
           </GlassView>
@@ -287,106 +374,85 @@ export function ExpenseDetailsSheet({ visible, expenseId, onClose, onSaved, onDe
 
 const styles = StyleSheet.create({
   scrim: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.6)',
   },
   sheetWrap: {
     flex: 1,
     justifyContent: 'flex-end',
   },
   sheet: {
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.xxl,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: Platform.OS === 'ios' ? 36 : 24,
+    borderTopLeftRadius: radii.xxl,
+    borderTopRightRadius: radii.xxl,
+    borderWidth: 1,
     maxHeight: '85%',
   },
   handle: {
     width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: colors.glassBorder,
     alignSelf: 'center',
-    marginBottom: spacing.lg,
+    marginBottom: spacing.md,
   },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: spacing.xs,
+    marginBottom: spacing.sm,
   },
-  amountLabel: {
-    color: colors.mutedText,
-    ...typography.label,
-  },
-  editLabel: {
-    color: colors.accent,
-    ...typography.label,
-    fontWeight: '600',
+  editBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: radii.pill,
   },
   amountRow: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    marginBottom: spacing.xl,
-  },
-  currencySign: {
-    color: colors.accent,
-    fontSize: 32,
-    fontWeight: '600',
-    marginRight: spacing.xs,
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    paddingBottom: spacing.xs,
+    marginBottom: spacing.sm,
   },
   amountInput: {
-    color: colors.accent,
-    fontSize: 44,
+    fontSize: 40,
     fontWeight: '700',
-    letterSpacing: -1,
     flex: 1,
-    padding: 0,
   },
   sectionLabel: {
-    color: colors.mutedText,
-    ...typography.label,
-    marginBottom: spacing.sm,
-    marginTop: spacing.lg,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    marginBottom: spacing.xs,
+    marginTop: spacing.md,
   },
   chipsRow: {
-    paddingRight: spacing.xl,
+    gap: spacing.xs + 3,
+    paddingVertical: spacing.xs,
   },
   dateChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: colors.glassFill,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
     borderRadius: radii.pill,
     paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    minHeight: 44,
-    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
   },
   dateChipDisabled: {
-    opacity: 0.8,
-  },
-  dateChipText: {
-    color: colors.accent,
-    ...typography.label,
+    opacity: 0.9,
   },
   noteInput: {
-    color: colors.accent,
-    ...typography.body,
-    backgroundColor: colors.glassFill,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
     borderRadius: radii.md,
+    borderWidth: 1,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
-    minHeight: 44,
+    fontSize: 15,
   },
   noteInputDisabled: {
-    opacity: 0.8,
-  },
-  errorText: {
-    color: colors.danger,
-    ...typography.caption,
-    marginTop: spacing.md,
+    opacity: 0.85,
   },
   actionsRow: {
     flexDirection: 'row',
@@ -395,43 +461,26 @@ const styles = StyleSheet.create({
   },
   cancelButton: {
     flex: 1,
-    backgroundColor: 'rgba(255,255,255,0.1)',
     borderRadius: radii.lg,
-    minHeight: 52,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  cancelButtonText: {
-    color: colors.accent,
-    fontSize: 16,
-    fontWeight: '600',
+    borderWidth: 1,
   },
   saveButton: {
     flex: 1,
-    backgroundColor: colors.accent,
     borderRadius: radii.lg,
-    minHeight: 52,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  saveButtonText: {
-    color: '#1A1509',
-    fontSize: 16,
-    fontWeight: '600',
-  },
   deleteButton: {
-    backgroundColor: 'rgba(255,59,48,0.1)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,59,48,0.3)',
+    flexDirection: 'row',
     borderRadius: radii.lg,
-    minHeight: 52,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: spacing.xl,
-  },
-  deleteButtonText: {
-    color: '#ff453a',
-    fontSize: 16,
-    fontWeight: '600',
+    borderWidth: 1,
   },
 });

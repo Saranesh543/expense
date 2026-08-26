@@ -1,13 +1,14 @@
-import React, { useRef } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import {
   TouchableOpacity,
-  Text,
   StyleSheet,
   Animated,
   View,
   AccessibilityInfo,
 } from 'react-native';
-import { colors, typography, radius, spacing } from '../../theme/theme';
+import { Text } from './Text';
+import { useTheme } from '../../contexts/ThemeContext';
+import { radii, spacing, typography } from '../../theme';
 import { LocalCategory } from '../../types/database';
 
 interface CategoryChipProps {
@@ -21,18 +22,19 @@ export const CategoryChip: React.FC<CategoryChipProps> = ({
   selected,
   onPress,
 }) => {
+  const { colors, isDark } = useTheme();
   const scaleAnim = useRef(new Animated.Value(1)).current;
-  const [reduceMotion, setReduceMotion] = React.useState(false);
+  const [reduceMotion, setReduceMotion] = useState(false);
 
-  React.useEffect(() => {
+  useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {});
   }, []);
 
   const handlePress = () => {
     if (!reduceMotion) {
       Animated.sequence([
-        Animated.timing(scaleAnim, { toValue: 0.95, duration: 80, useNativeDriver: false }),
-        Animated.spring(scaleAnim, { toValue: 1, useNativeDriver: false }),
+        Animated.timing(scaleAnim, { toValue: 0.94, duration: 70, useNativeDriver: false }),
+        Animated.spring(scaleAnim, { toValue: 1, useNativeDriver: false, tension: 120, friction: 8 }),
       ]).start();
     }
     onPress();
@@ -42,25 +44,31 @@ export const CategoryChip: React.FC<CategoryChipProps> = ({
     <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
       <TouchableOpacity
         onPress={handlePress}
-        activeOpacity={0.7}
+        activeOpacity={0.8}
         style={[
           styles.chip,
-          selected && styles.chipSelected,
+          {
+            backgroundColor: selected
+              ? colors.accentSoft
+              : isDark
+              ? 'rgba(255, 255, 255, 0.05)'
+              : colors.surfaceSecondary,
+            borderColor: selected ? colors.accent : colors.borderSubtle,
+          },
         ]}
         accessibilityRole="radio"
         accessibilityLabel={category.name}
         accessibilityState={{ selected }}
-        hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+        hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
       >
-        {/* Gold glow border when selected */}
-        {selected && <View style={styles.selectedGlow} pointerEvents="none" />}
-
         <View style={styles.inner}>
           {category.icon ? (
             <Text style={styles.icon}>{category.icon}</Text>
           ) : null}
           <Text
-            style={[styles.label, selected && styles.labelSelected]}
+            variant="caption"
+            weight={selected ? '700' : '500'}
+            color={selected ? colors.accent : colors.secondaryText}
             numberOfLines={1}
           >
             {category.name}
@@ -73,49 +81,19 @@ export const CategoryChip: React.FC<CategoryChipProps> = ({
 
 const styles = StyleSheet.create({
   chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderRadius: radius[12],
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.pill,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    marginRight: spacing[8],
-    marginBottom: spacing[8],
-    overflow: 'hidden',
-    minWidth: 80,
-    minHeight: 44,
-  },
-  chipSelected: {
-    borderColor: colors.accent,
-    backgroundColor: colors.accent,
-  },
-  selectedGlow: {
-    ...StyleSheet.absoluteFill,
-    borderRadius: radius[12],
-    borderWidth: 1,
-    borderColor: `${colors.accent}60`,
-    shadowColor: colors.accent,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
+    marginRight: spacing.sm,
+    marginBottom: spacing.sm,
   },
   inner: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: spacing[12],
-    paddingVertical: spacing[8],
-    gap: 6,
   },
   icon: {
-    fontSize: 16,
-  },
-  label: {
-    fontSize: typography.size.sm,
-    fontWeight: typography.weight.medium,
-    color: colors.secondaryText,
-  },
-  labelSelected: {
-    color: colors.accent,
-    fontWeight: typography.weight.semibold,
+    fontSize: 14,
+    marginRight: 6,
   },
 });
