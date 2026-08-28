@@ -25,6 +25,12 @@ export const ReportsView: React.FC<Props> = ({
   categories,
   settings,
 }) => {
+  const isLight = settings.theme === 'light';
+  const cardClass = isLight ? 'glass-surface-light' : 'glass-surface';
+  const textPrimary = isLight ? 'text-neutral-900' : 'text-white';
+  const textSecondary = isLight ? 'text-neutral-500' : 'text-neutral-400';
+  const iconBadgeBg = isLight ? 'bg-black/[0.04] border-black/[0.08] text-neutral-700' : 'bg-white/[0.06] border-white/10 text-neutral-300';
+
   const [timeRange, setTimeRange] = useState<TimeRange>('month');
 
   const categoryMap = useMemo(() => {
@@ -98,7 +104,7 @@ export const ReportsView: React.FC<Props> = ({
           id: catId,
           name: cat?.name || 'Other',
           icon: cat?.icon || 'HelpCircle',
-          color: cat?.color || '#FFC107',
+          color: cat?.color || settings.accentColor,
           amount,
           percentage,
         };
@@ -119,7 +125,7 @@ export const ReportsView: React.FC<Props> = ({
       categoryBreakdown: breakdown,
       trendData: trend
     };
-  }, [expenses, timeRange, categoryMap]);
+  }, [expenses, timeRange, categoryMap, settings.accentColor]);
 
   // Donut SVG Math calculations
   const donutSegments = useMemo(() => {
@@ -146,30 +152,39 @@ export const ReportsView: React.FC<Props> = ({
   }, [trendData]);
 
   return (
-    <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 py-6 pb-24 sm:pb-12 space-y-6">
+    <div className="w-full max-w-xl mx-auto px-4 sm:px-6 py-5 pb-28 space-y-5">
       
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Header & Range Selector */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">Analytics & Reports</h1>
-          <p className="text-xs text-neutral-400 mt-1">
-            Visual breakdown of spending patterns and category distribution
+          <h1 className={`text-2xl sm:text-3xl font-extrabold tracking-tight ${textPrimary}`}>
+            Analytics
+          </h1>
+          <p className={`text-xs mt-1 font-medium ${textSecondary}`}>
+            Spending patterns & category breakdowns
           </p>
         </div>
 
         {/* Time range switcher */}
-        <div className="flex items-center gap-1 p-1 rounded-2xl bg-[#151515] border border-white/[0.08] self-start sm:self-auto">
+        <div 
+          className={`flex items-center gap-1 p-1 rounded-full border self-start sm:self-auto ${
+            isLight ? 'bg-black/[0.03] border-black/[0.06]' : 'bg-white/[0.04] border-white/[0.08]'
+          }`}
+        >
           {(['week', 'month', 'last_month', 'all'] as TimeRange[]).map(t => (
             <button
               key={t}
               onClick={() => setTimeRange(t)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold capitalize transition-all cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold capitalize transition-all cursor-pointer ${
                 timeRange === t
-                  ? 'bg-amber-400 text-black shadow-sm'
+                  ? 'text-black shadow-md'
                   : 'text-neutral-400 hover:text-white'
               }`}
+              style={{
+                backgroundColor: timeRange === t ? settings.accentColor : undefined,
+              }}
             >
-              {t === 'last_month' ? 'Last Month' : t === 'all' ? 'All Time' : t}
+              {t === 'last_month' ? 'Last Mo' : t === 'all' ? 'All' : t}
             </button>
           ))}
         </div>
@@ -179,78 +194,98 @@ export const ReportsView: React.FC<Props> = ({
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         
         {/* Total Spending */}
-        <div className="rounded-3xl p-5 bg-[#141414] border border-white/[0.07] space-y-2">
+        <motion.div 
+          initial={{ opacity: 0, scale: 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.3 }}
+          className={`rounded-[24px] p-4 sm:p-5 ${cardClass} space-y-2`}
+        >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Total Spending</span>
-            <div className="p-2 rounded-xl bg-amber-500/10 text-amber-400">
-              <Wallet size={16} />
+            <span className={`text-[10px] font-bold uppercase tracking-wider ${textSecondary}`}>TOTAL SPENT</span>
+            <div className={`w-9 h-9 rounded-xl border flex items-center justify-center ${iconBadgeBg}`}>
+              <Wallet size={15} />
             </div>
           </div>
-          <p className="text-2xl sm:text-3xl font-extrabold text-white tabular-nums">
+          <p className={`text-2xl font-black tabular-nums ${textPrimary}`}>
             {settings.currencySymbol}{totalSpending.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </p>
-          <p className="text-xs text-neutral-500">{filteredExpenses.length} transactions in this period</p>
-        </div>
+          <p className={`text-[11px] font-medium ${textSecondary}`}>{filteredExpenses.length} transactions</p>
+        </motion.div>
 
         {/* Average Expense */}
-        <div className="rounded-3xl p-5 bg-[#141414] border border-white/[0.07] space-y-2">
+        <motion.div 
+          initial={{ opacity: 0, scale: 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.3, delay: 0.05 }}
+          className={`rounded-[24px] p-4 sm:p-5 ${cardClass} space-y-2`}
+        >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Average Expense</span>
-            <div className="p-2 rounded-xl bg-neutral-800 text-neutral-300">
-              <TrendingUp size={16} />
+            <span className={`text-[10px] font-bold uppercase tracking-wider ${textSecondary}`}>AVERAGE</span>
+            <div className={`w-9 h-9 rounded-xl border flex items-center justify-center ${iconBadgeBg}`}>
+              <TrendingUp size={15} />
             </div>
           </div>
-          <p className="text-2xl sm:text-3xl font-extrabold text-white tabular-nums">
+          <p className={`text-2xl font-black tabular-nums ${textPrimary}`}>
             {settings.currencySymbol}{Math.round(averageExpense).toLocaleString('en-IN')}
           </p>
-          <p className="text-xs text-neutral-500">Per transaction mean</p>
-        </div>
+          <p className={`text-[11px] font-medium ${textSecondary}`}>Per transaction</p>
+        </motion.div>
 
         {/* Highest Single Expense */}
-        <div className="rounded-3xl p-5 bg-[#141414] border border-white/[0.07] space-y-2">
+        <motion.div 
+          initial={{ opacity: 0, scale: 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.3, delay: 0.1 }}
+          className={`rounded-[24px] p-4 sm:p-5 ${cardClass} space-y-2`}
+        >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Largest Purchase</span>
-            <div className="p-2 rounded-xl bg-neutral-800 text-neutral-300">
-              <Award size={16} />
+            <span className={`text-[10px] font-bold uppercase tracking-wider ${textSecondary}`}>LARGEST</span>
+            <div className={`w-9 h-9 rounded-xl border flex items-center justify-center ${iconBadgeBg}`}>
+              <Award size={15} />
             </div>
           </div>
-          <p className="text-2xl sm:text-3xl font-extrabold text-white tabular-nums truncate">
+          <p className={`text-2xl font-black tabular-nums truncate ${textPrimary}`}>
             {highestExpense ? `${settings.currencySymbol}${highestExpense.amount.toLocaleString('en-IN')}` : '—'}
           </p>
-          <p className="text-xs text-neutral-500 truncate">
+          <p className={`text-[11px] font-medium truncate ${textSecondary}`}>
             {highestExpense ? (highestExpense.merchant || 'Single purchase') : 'No records'}
           </p>
-        </div>
+        </motion.div>
 
       </div>
 
       {/* Category Breakdown Donut & Legend */}
-      <div className="rounded-3xl p-6 bg-[#141414] border border-white/[0.07] space-y-6">
+      <motion.div 
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, delay: 0.15 }}
+        className={`rounded-[28px] p-5 sm:p-6 ${cardClass} space-y-5`}
+      >
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-base font-semibold text-white">Category Breakdown</h3>
-            <p className="text-xs text-neutral-400">Distribution of your spending by category</p>
+            <h3 className={`text-base font-bold ${textPrimary}`}>Category Breakdown</h3>
+            <p className={`text-xs ${textSecondary}`}>Distribution of spending by category</p>
           </div>
-          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-neutral-800 text-neutral-300">
-            {categoryBreakdown.length} Active Categories
+          <span className={`text-[11px] font-bold px-3 py-1 rounded-full border ${iconBadgeBg}`}>
+            {categoryBreakdown.length} Categories
           </span>
         </div>
 
         {categoryBreakdown.length === 0 ? (
-          <p className="text-xs text-neutral-400 text-center py-8">No category data for this period.</p>
+          <p className={`text-xs ${textSecondary} text-center py-8`}>No transaction records for this period.</p>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
             
             {/* Donut Chart SVG */}
-            <div className="md:col-span-5 flex flex-col items-center justify-center relative py-4">
-              <div className="relative w-44 h-44 flex items-center justify-center">
+            <div className="md:col-span-5 flex flex-col items-center justify-center relative py-2">
+              <div className="relative w-40 h-40 flex items-center justify-center">
                 <svg className="w-full h-full transform -rotate-90" viewBox="0 0 120 120">
                   <circle
                     cx="60"
                     cy="60"
                     r="50"
                     fill="transparent"
-                    stroke="#222"
+                    stroke={isLight ? '#E2E8F0' : 'rgba(255,255,255,0.06)'}
                     strokeWidth="14"
                   />
                   {donutSegments.map((seg) => (
@@ -272,8 +307,8 @@ export const ReportsView: React.FC<Props> = ({
 
                 {/* Center text inside donut */}
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                  <span className="text-[10px] uppercase font-bold tracking-widest text-neutral-400">Total</span>
-                  <span className="text-base font-bold text-white tabular-nums">
+                  <span className={`text-[10px] uppercase font-bold tracking-widest ${textSecondary}`}>Total</span>
+                  <span className={`text-base font-black tabular-nums ${textPrimary}`}>
                     {settings.currencySymbol}{Math.round(totalSpending).toLocaleString('en-IN')}
                   </span>
                 </div>
@@ -287,28 +322,29 @@ export const ReportsView: React.FC<Props> = ({
                   <div className="flex items-center justify-between text-xs">
                     <div className="flex items-center gap-2">
                       <div 
-                        className="w-3 h-3 rounded-full shrink-0" 
+                        className="w-3 h-3 rounded-full shrink-0 shadow-sm" 
                         style={{ backgroundColor: cat.color }} 
                       />
-                      <span className="font-semibold text-neutral-200">{cat.name}</span>
+                      <span className={`font-semibold ${textPrimary}`}>{cat.name}</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-white font-bold tabular-nums">
+                      <span className={`font-bold tabular-nums ${textPrimary}`}>
                         {settings.currencySymbol}{cat.amount.toLocaleString('en-IN')}
                       </span>
-                      <span className="text-neutral-400 font-mono text-[11px] w-8 text-right">
+                      <span className={`font-mono text-[11px] w-8 text-right font-bold ${textSecondary}`}>
                         {cat.percentage}%
                       </span>
                     </div>
                   </div>
 
-                  {/* Progress bar */}
-                  <div className="w-full h-2 rounded-full bg-neutral-800 overflow-hidden">
+                  {/* Progress bar with glowing color */}
+                  <div className={`w-full h-2 rounded-full overflow-hidden ${isLight ? 'bg-neutral-200' : 'bg-black/40'}`}>
                     <div
                       className="h-full rounded-full transition-all duration-500"
                       style={{ 
                         width: `${cat.percentage}%`,
-                        backgroundColor: cat.color
+                        backgroundColor: cat.color,
+                        boxShadow: `0 0 10px ${cat.color}60`
                       }}
                     />
                   </div>
@@ -318,43 +354,54 @@ export const ReportsView: React.FC<Props> = ({
 
           </div>
         )}
-      </div>
+      </motion.div>
 
-      {/* Spending Trend Line Chart */}
-      <div className="rounded-3xl p-6 bg-[#141414] border border-white/[0.07] space-y-4">
+      {/* Spending Trend Daily Curve */}
+      <motion.div 
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, delay: 0.2 }}
+        className={`rounded-[28px] p-5 sm:p-6 ${cardClass} space-y-4`}
+      >
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-base font-semibold text-white">Daily Spending Curve</h3>
-            <p className="text-xs text-neutral-400">Day-by-day fluctuation across transactions</p>
+            <h3 className={`text-base font-bold ${textPrimary}`}>Daily Spending Curve</h3>
+            <p className={`text-xs ${textSecondary}`}>Day-by-day fluctuation across transactions</p>
           </div>
           {trendData.length > 0 && (
-            <span className="text-xs font-mono text-neutral-400">Peak: {settings.currencySymbol}{Math.round(maxTrendValue).toLocaleString('en-IN')}</span>
+            <span className={`text-xs font-mono font-bold ${textSecondary}`}>
+              Peak: {settings.currencySymbol}{Math.round(maxTrendValue).toLocaleString('en-IN')}
+            </span>
           )}
         </div>
 
         {trendData.length === 0 ? (
-          <p className="text-xs text-neutral-400 text-center py-8">No daily transaction records for this period.</p>
+          <p className={`text-xs ${textSecondary} text-center py-8`}>No daily transaction records for this period.</p>
         ) : (
-          <div className="pt-6 pb-2">
-            <div className="h-44 flex items-end justify-between gap-2 sm:gap-4 px-2">
+          <div className="pt-4 pb-2">
+            <div className="h-40 flex items-end justify-between gap-2 sm:gap-3 px-2">
               {trendData.map((d, i) => {
                 const heightPercent = maxTrendValue > 0 ? (d.value / maxTrendValue) * 100 : 0;
                 return (
                   <div key={i} className="flex-1 flex flex-col items-center gap-2 group relative">
-                    <div className="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-8 bg-neutral-900 border border-white/10 text-white text-[11px] font-semibold px-2 py-0.5 rounded shadow-lg pointer-events-none whitespace-nowrap z-20 tabular-nums">
+                    <div className={`opacity-0 group-hover:opacity-100 transition-opacity absolute -top-8 border text-[11px] font-bold px-2 py-0.5 rounded shadow-xl pointer-events-none whitespace-nowrap z-20 tabular-nums ${isLight ? 'bg-white border-black/10 text-black' : 'bg-neutral-900 border-white/10 text-white'}`}>
                       {settings.currencySymbol}{Math.round(d.value).toLocaleString('en-IN')}
                     </div>
 
-                    <div className="w-full max-w-[40px] bg-neutral-800/60 rounded-t-xl overflow-hidden flex items-end h-full">
+                    <div className={`w-full max-w-[36px] rounded-t-xl overflow-hidden flex items-end h-full ${isLight ? 'bg-neutral-200/60' : 'bg-black/30'}`}>
                       <motion.div
                         initial={{ height: 0 }}
                         animate={{ height: `${Math.max(heightPercent, 6)}%` }}
                         transition={{ duration: 0.5, delay: i * 0.04 }}
-                        className="w-full bg-gradient-to-t from-amber-500 to-amber-300 rounded-t-xl"
+                        className="w-full rounded-t-xl"
+                        style={{
+                          background: `linear-gradient(to top, ${settings.accentColor}, #FFF)`,
+                          boxShadow: `0 0 12px ${settings.accentColor}60`
+                        }}
                       />
                     </div>
 
-                    <span className="text-[10px] font-medium text-neutral-400 truncate max-w-[50px]">
+                    <span className={`text-[10px] font-bold truncate max-w-[45px] ${textSecondary}`}>
                       {d.label}
                     </span>
                   </div>
@@ -363,7 +410,7 @@ export const ReportsView: React.FC<Props> = ({
             </div>
           </div>
         )}
-      </div>
+      </motion.div>
 
     </div>
   );

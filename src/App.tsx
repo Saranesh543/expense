@@ -10,14 +10,15 @@ import { QuickAddModal } from './components/QuickAddModal';
 import { ExpenseDetailsModal } from './components/ExpenseDetailsModal';
 import { 
   Home, 
-  List, 
+  ListOrdered, 
   PieChart, 
   Repeat, 
   Settings as SettingsIcon, 
   Plus, 
-  Sparkles,
-  CloudCheck,
-  CheckCircle
+  Sparkles, 
+  CheckCircle,
+  TrendingUp,
+  CreditCard
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -59,7 +60,7 @@ export function App() {
     const updated = [newExpense, ...expenses];
     setExpenses(updated);
     Storage.saveExpenses(updated);
-    showToast('Expense added successfully!');
+    showToast('Expense recorded');
   };
 
   const handleUpdateExpense = (updatedExpense: Expense) => {
@@ -67,7 +68,7 @@ export function App() {
     setExpenses(updated);
     Storage.saveExpenses(updated);
     setSelectedExpense(null);
-    showToast('Expense updated!');
+    showToast('Expense updated');
   };
 
   const handleDeleteExpense = (id: string) => {
@@ -87,7 +88,7 @@ export function App() {
     const updated = [newItem, ...recurring];
     setRecurring(updated);
     Storage.saveRecurring(updated);
-    showToast('Subscription added!');
+    showToast('Subscription added');
   };
 
   const handleToggleRecurringActive = (id: string) => {
@@ -131,7 +132,7 @@ export function App() {
   // Export handlers
   const handleExportCSV = () => {
     const categoryMap = new Map(categories.map(c => [c.id, c.name]));
-    const headers = ['ID', 'Date', 'Merchant', 'Category', 'Amount (Rupees)', 'Currency', 'Payment Method', 'Note'];
+    const headers = ['ID', 'Date', 'Merchant', 'Category', 'Amount (Paise)', 'Currency', 'Payment Method', 'Note'];
     const rows = expenses.map(e => [
       e.id,
       new Date(e.transactionDate).toLocaleString('en-GB'),
@@ -148,11 +149,11 @@ export function App() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);
-    link.setAttribute('download', `Expense_Report_${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute('download', `Expenses_${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    showToast('CSV export downloaded!');
+    showToast('CSV export downloaded');
   };
 
   const handleExportJSON = () => {
@@ -171,7 +172,7 @@ export function App() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    showToast('JSON backup downloaded!');
+    showToast('JSON backup downloaded');
   };
 
   const handleImportJSON = (jsonStr: string) => {
@@ -193,9 +194,9 @@ export function App() {
         setSettings(data.settings);
         Storage.saveSettings(data.settings);
       }
-      showToast('Backup restored successfully!');
+      showToast('Backup restored');
     } catch (e) {
-      alert('Invalid backup file format.');
+      alert('Invalid backup format.');
     }
   };
 
@@ -208,77 +209,111 @@ export function App() {
     showToast('All app data cleared');
   };
 
-  return (
-    <div className="min-h-screen bg-[#0B0B0B] text-[#F5F5F5] flex flex-col relative selection:bg-amber-400/20 selection:text-amber-300">
-      
-      {/* Ambient background glow effect matching original app tokens */}
-      <div className="fixed inset-0 pointer-events-none ambient-glow z-0" />
+  const isLight = settings.theme === 'light';
 
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-30 w-full bg-[#0B0B0B]/80 backdrop-blur-xl border-b border-white/[0.06] px-4 sm:px-8 py-3.5 flex items-center justify-between">
+  const navTabs = [
+    { id: 'home', label: 'Home', icon: Home },
+    { id: 'expenses', label: 'Transactions', icon: ListOrdered },
+    { id: 'reports', label: 'Analytics', icon: PieChart },
+    { id: 'recurring', label: 'Recurring', icon: Repeat },
+    { id: 'settings', label: 'Settings', icon: SettingsIcon },
+  ];
+
+  return (
+    <div 
+      className={`min-h-screen flex flex-col relative transition-colors duration-300 ${
+        isLight ? 'bg-[#F6F8FB] text-neutral-900' : 'bg-[#0A0C10] text-[#F3F4F6]'
+      }`}
+    >
+      {/* Background Ambient Glowing Nebulae */}
+      <div 
+        className={`fixed inset-0 pointer-events-none z-0 ${
+          isLight ? 'ambient-nebula-light' : 'ambient-nebula-dark'
+        }`} 
+      />
+
+      {/* Floating Top Header (Matching Reference App Bar) */}
+      <header 
+        className={`sticky top-0 z-30 w-full px-4 sm:px-8 py-3.5 flex items-center justify-between border-b backdrop-blur-2xl transition-colors ${
+          isLight 
+            ? 'bg-white/70 border-black/[0.06]' 
+            : 'bg-[#0A0C10]/60 border-white/[0.08]'
+        }`}
+      >
         <div className="flex items-center gap-3">
+          {/* Glowing App Icon Badge */}
           <div 
-            className="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-black shadow-md cursor-pointer"
-            style={{ backgroundColor: settings.accentColor }}
+            className="w-10 h-10 rounded-2xl flex items-center justify-center font-bold text-black shadow-lg transition-transform hover:scale-105 cursor-pointer"
+            style={{ 
+              backgroundColor: settings.accentColor,
+              boxShadow: `0 6px 18px -2px ${settings.accentColor}60`
+            }}
             onClick={() => setActiveTab('home')}
           >
-            <Sparkles size={18} strokeWidth={2.5} />
+            <Sparkles size={20} strokeWidth={2.4} />
           </div>
+
           <div>
-            <span className="font-bold text-sm text-white tracking-tight">Expense Tracker</span>
-            <span className="hidden sm:inline-block text-[10px] text-neutral-400 ml-2 font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-white/5">
-              Offline-First
+            <span className="font-extrabold text-base tracking-tight block">
+              Expense Tracker
             </span>
           </div>
         </div>
 
-        {/* Desktop Navigation Tabs */}
-        <nav className="hidden md:flex items-center gap-1 bg-[#141414] p-1 rounded-full border border-white/[0.06]">
-          {[
-            { id: 'home', label: 'Dashboard', icon: Home },
-            { id: 'expenses', label: 'Expenses', icon: List },
-            { id: 'reports', label: 'Reports', icon: PieChart },
-            { id: 'recurring', label: 'Recurring', icon: Repeat },
-            { id: 'settings', label: 'Settings', icon: SettingsIcon },
-          ].map(tab => {
+        {/* Desktop Navigation Pills */}
+        <nav 
+          className={`hidden md:flex items-center gap-1.5 p-1 rounded-full border shadow-inner ${
+            isLight ? 'bg-neutral-200/50 border-black/[0.06]' : 'bg-white/[0.04] border-white/[0.08]'
+          }`}
+        >
+          {navTabs.map(tab => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id as TabType)}
-                className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                   isActive
-                    ? 'bg-white/10 text-white shadow-sm'
+                    ? isLight 
+                      ? 'bg-white text-black shadow-md' 
+                      : 'bg-white/10 text-white shadow-md'
                     : 'text-neutral-400 hover:text-white'
                 }`}
+                style={{
+                  color: isActive ? settings.accentColor : undefined
+                }}
               >
-                <Icon size={14} style={{ color: isActive ? settings.accentColor : undefined }} />
+                <Icon size={14} strokeWidth={2.2} />
                 <span>{tab.label}</span>
               </button>
             );
           })}
         </nav>
 
-        {/* Status Indicator */}
+        {/* Status Indicator capsule matching reference design */}
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-neutral-900 border border-white/5 text-[11px] text-neutral-400">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="font-medium hidden sm:inline">Synced</span>
+          <div 
+            className={`flex items-center gap-2 px-3 py-1 rounded-full border text-[11px] font-semibold ${
+              isLight ? 'bg-black/[0.04] border-black/[0.08] text-neutral-600' : 'bg-white/[0.05] border-white/10 text-neutral-300'
+            }`}
+          >
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
+            <span className="hidden sm:inline">Active</span>
           </div>
         </div>
       </header>
 
-      {/* Main Content View with transition */}
+      {/* Main Content Area */}
       <main className="flex-1 relative z-10">
         <AnimatePresence mode="wait">
           {activeTab === 'home' && (
             <motion.div
               key="home"
-              initial={{ opacity: 0, y: 8 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.25 }}
             >
               <HomeDashboard
                 expenses={expenses}
@@ -296,10 +331,10 @@ export function App() {
           {activeTab === 'expenses' && (
             <motion.div
               key="expenses"
-              initial={{ opacity: 0, y: 8 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.25 }}
             >
               <ExpensesList
                 expenses={expenses}
@@ -315,10 +350,10 @@ export function App() {
           {activeTab === 'reports' && (
             <motion.div
               key="reports"
-              initial={{ opacity: 0, y: 8 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.25 }}
             >
               <ReportsView
                 expenses={expenses}
@@ -331,10 +366,10 @@ export function App() {
           {activeTab === 'recurring' && (
             <motion.div
               key="recurring"
-              initial={{ opacity: 0, y: 8 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.25 }}
             >
               <RecurringView
                 recurring={recurring}
@@ -350,10 +385,10 @@ export function App() {
           {activeTab === 'settings' && (
             <motion.div
               key="settings"
-              initial={{ opacity: 0, y: 8 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.25 }}
             >
               <SettingsView
                 settings={settings}
@@ -371,43 +406,47 @@ export function App() {
         </AnimatePresence>
       </main>
 
-      {/* Floating Action Button (FAB) on Mobile / Desktop */}
+      {/* Floating Action Button (+) with luminous ambient glow, elevated above dock */}
       <button
+        id="global-floating-add-btn"
         onClick={() => setIsAddModalOpen(true)}
-        className="fixed bottom-20 md:bottom-8 right-6 z-40 w-14 h-14 rounded-full text-black flex items-center justify-center shadow-2xl hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+        className="fixed bottom-22 sm:bottom-24 right-5 sm:right-8 z-40 w-14 h-14 rounded-full text-black flex items-center justify-center shadow-2xl transition-all duration-300 hover:scale-110 active:scale-95 cursor-pointer"
         style={{ 
           backgroundColor: settings.accentColor,
-          boxShadow: `0 8px 24px ${settings.accentColor}50`
+          boxShadow: `0 12px 28px -4px ${settings.accentColor}70, 0 4px 12px -2px ${settings.accentColor}50`
         }}
-        title="Quick Add Expense"
+        title="Add Expense"
       >
-        <Plus size={28} strokeWidth={2.5} />
+        <Plus size={28} strokeWidth={2.8} />
       </button>
 
-      {/* Bottom Tab Bar for Mobile Navigation */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#121212]/90 backdrop-blur-xl border-t border-white/[0.08] px-2 py-2 flex items-center justify-around">
-        {[
-          { id: 'home', label: 'Home', icon: Home },
-          { id: 'expenses', label: 'Expenses', icon: List },
-          { id: 'reports', label: 'Reports', icon: PieChart },
-          { id: 'recurring', label: 'Recurring', icon: Repeat },
-          { id: 'settings', label: 'Settings', icon: SettingsIcon },
-        ].map(tab => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id as TabType)}
-              className={`flex flex-col items-center justify-center py-1 px-3 rounded-2xl transition-colors cursor-pointer ${
-                isActive ? 'text-white' : 'text-neutral-500 hover:text-neutral-300'
-              }`}
-            >
-              <Icon size={20} style={{ color: isActive ? settings.accentColor : undefined }} />
-              <span className="text-[10px] font-medium mt-1">{tab.label}</span>
-            </button>
-          );
-        })}
+      {/* Floating Glass Dock Navigation for Mobile/Tablet */}
+      <div className="fixed bottom-4 left-4 right-4 z-30 max-w-lg mx-auto pointer-events-auto">
+        <div 
+          className={`w-full rounded-full px-2.5 py-2 flex items-center justify-around shadow-2xl ${
+            isLight ? 'glass-dock-light' : 'glass-dock-dark'
+          }`}
+        >
+          {navTabs.map(tab => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id as TabType)}
+                className={`flex flex-col items-center justify-center py-1.5 px-3 rounded-full transition-all duration-200 cursor-pointer ${
+                  isActive ? 'scale-105 font-bold' : 'opacity-65 hover:opacity-100'
+                }`}
+                style={{
+                  color: isActive ? settings.accentColor : undefined
+                }}
+              >
+                <Icon size={20} strokeWidth={isActive ? 2.5 : 1.8} />
+                <span className="text-[10px] tracking-tight mt-0.5">{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Quick Add Modal */}
@@ -429,17 +468,19 @@ export function App() {
         onDeleteExpense={handleDeleteExpense}
       />
 
-      {/* Toast Notification */}
+      {/* Toast Notification with Glass Surface */}
       <AnimatePresence>
         {toastMessage && (
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 20 }}
-            className="fixed top-18 right-6 z-50 flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-neutral-900 border border-white/10 text-white text-xs font-semibold shadow-2xl backdrop-blur-md"
+            initial={{ opacity: 0, y: -20, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -20, scale: 0.9 }}
+            className={`fixed top-18 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl border shadow-2xl ${
+              isLight ? 'glass-surface-light-elevated text-black' : 'glass-surface-elevated text-white'
+            }`}
           >
-            <CheckCircle size={15} className="text-emerald-400" />
-            <span>{toastMessage}</span>
+            <CheckCircle size={16} className="text-emerald-400" strokeWidth={2.4} />
+            <span className="text-xs font-bold">{toastMessage}</span>
           </motion.div>
         )}
       </AnimatePresence>

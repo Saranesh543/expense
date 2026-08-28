@@ -6,10 +6,10 @@ import {
   X, 
   Plus, 
   Calendar, 
-  ArrowUpDown,
-  SlidersHorizontal,
-  Receipt,
-  Download
+  ArrowUpDown, 
+  SlidersHorizontal, 
+  Receipt, 
+  Download 
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -30,6 +30,12 @@ export const ExpensesList: React.FC<Props> = ({
   onSelectExpense,
   onExportCSV,
 }) => {
+  const isLight = settings.theme === 'light';
+  const cardClass = isLight ? 'glass-surface-light' : 'glass-surface';
+  const textPrimary = isLight ? 'text-neutral-900' : 'text-white';
+  const textSecondary = isLight ? 'text-neutral-500' : 'text-neutral-400';
+  const inputBg = isLight ? 'bg-black/[0.04] border-black/[0.08] text-black placeholder-neutral-400' : 'bg-white/[0.05] border-white/10 text-white placeholder-neutral-500';
+
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string | null>(null);
@@ -88,7 +94,7 @@ export const ExpensesList: React.FC<Props> = ({
     return result;
   }, [expenses, searchQuery, selectedCategoryId, selectedPaymentMethod, sortBy, categoryMap]);
 
-  // Group filtered expenses by Month Year or Day
+  // Group filtered expenses by Month Year
   const groupedSections = useMemo(() => {
     const groups: { [key: string]: Expense[] } = {};
 
@@ -119,22 +125,32 @@ export const ExpensesList: React.FC<Props> = ({
   const paymentMethods = ['UPI', 'Credit Card', 'Debit Card', 'Cash', 'Net Banking'];
 
   return (
-    <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 py-6 pb-24 sm:pb-12 space-y-6">
+    <div className="w-full max-w-xl mx-auto px-4 sm:px-6 py-5 pb-28 space-y-5">
       
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">Expenses</h1>
-          <p className="text-xs text-neutral-400 mt-1">
-            {filteredExpenses.length} transactions • Total: <span className="text-amber-400 font-semibold tabular-nums">{settings.currencySymbol}{currentTotal.toLocaleString('en-IN')}</span>
+          <h1 className={`text-2xl sm:text-3xl font-extrabold tracking-tight ${textPrimary}`}>
+            Transactions
+          </h1>
+          <p className={`text-xs mt-1 font-medium ${textSecondary}`}>
+            {filteredExpenses.length} transactions • Total:{' '}
+            <span 
+              className="font-bold tabular-nums"
+              style={{ color: settings.accentColor }}
+            >
+              {settings.currencySymbol}{currentTotal.toLocaleString('en-IN')}
+            </span>
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 self-start sm:self-auto">
           <button
             onClick={onExportCSV}
             title="Export CSV"
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs font-semibold transition-colors cursor-pointer border border-white/5"
+            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-xs font-semibold transition-all hover:scale-105 cursor-pointer ${
+              isLight ? 'bg-black/[0.04] border-black/[0.08] text-neutral-700' : 'bg-white/[0.05] border-white/10 text-neutral-300'
+            }`}
           >
             <Download size={14} />
             <span>Export</span>
@@ -142,16 +158,19 @@ export const ExpensesList: React.FC<Props> = ({
 
           <button
             onClick={onOpenAddModal}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-full text-black font-semibold text-xs shadow-md hover:brightness-110 active:scale-95 transition-all cursor-pointer"
-            style={{ backgroundColor: settings.accentColor }}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-full text-black font-bold text-xs tracking-wide shadow-md transition-all hover:scale-105 active:scale-95 cursor-pointer"
+            style={{ 
+              backgroundColor: settings.accentColor,
+              boxShadow: `0 6px 18px -2px ${settings.accentColor}50`
+            }}
           >
-            <Plus size={16} strokeWidth={2.5} />
+            <Plus size={16} strokeWidth={2.6} />
             <span>Add Expense</span>
           </button>
         </div>
       </div>
 
-      {/* Search & Quick Controls Bar */}
+      {/* Floating Glass Search & Quick Controls Bar */}
       <div className="flex flex-col sm:flex-row gap-2.5">
         <div className="relative flex-1">
           <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-neutral-400">
@@ -159,10 +178,10 @@ export const ExpensesList: React.FC<Props> = ({
           </div>
           <input
             type="text"
-            placeholder="Search by merchant, note, amount, category..."
+            placeholder="Search transactions, notes, merchants..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-10 py-2.5 rounded-2xl bg-[#151515] border border-white/[0.08] text-white text-sm placeholder-neutral-500 focus:outline-none focus:border-amber-400/50 transition-colors"
+            className={`w-full pl-10 pr-10 py-3 rounded-2xl border text-xs font-medium focus:outline-none transition-all ${inputBg}`}
           />
           {searchQuery && (
             <button
@@ -174,28 +193,28 @@ export const ExpensesList: React.FC<Props> = ({
           )}
         </div>
 
-        {/* Sort selector */}
+        {/* Sort selector & Filter trigger */}
         <div className="flex items-center gap-2">
-          <div className="relative">
+          <div className="relative flex-1 sm:flex-initial">
             <select
               value={sortBy}
               onChange={(e: any) => setSortBy(e.target.value)}
-              className="appearance-none bg-[#151515] border border-white/[0.08] text-neutral-300 text-xs font-medium rounded-2xl px-3 py-2.5 pr-8 focus:outline-none focus:border-amber-400/50 cursor-pointer"
+              className={`w-full appearance-none border text-xs font-bold rounded-2xl px-3.5 py-3 pr-8 focus:outline-none cursor-pointer ${inputBg}`}
             >
               <option value="date-desc">Newest First</option>
               <option value="date-asc">Oldest First</option>
               <option value="amount-desc">Highest Amount</option>
               <option value="amount-asc">Lowest Amount</option>
             </select>
-            <ArrowUpDown size={14} className="absolute right-2.5 top-3 pointer-events-none text-neutral-400" />
+            <ArrowUpDown size={14} className="absolute right-3 top-3.5 pointer-events-none text-neutral-400" />
           </div>
 
           <button
             onClick={() => setShowFiltersDrawer(!showFiltersDrawer)}
-            className={`p-2.5 rounded-2xl border transition-colors cursor-pointer ${
+            className={`p-3 rounded-2xl border transition-all cursor-pointer ${
               selectedPaymentMethod || showFiltersDrawer
-                ? 'bg-amber-400/10 border-amber-400 text-amber-400'
-                : 'bg-[#151515] border-white/[0.08] text-neutral-400 hover:text-white'
+                ? 'bg-amber-400/20 border-amber-400 text-amber-400'
+                : isLight ? 'bg-black/[0.04] border-black/[0.08] text-neutral-600' : 'bg-white/[0.05] border-white/10 text-neutral-300'
             }`}
           >
             <SlidersHorizontal size={16} />
@@ -207,11 +226,15 @@ export const ExpensesList: React.FC<Props> = ({
       <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
         <button
           onClick={() => setSelectedCategoryId(null)}
-          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border ${
+          className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer border ${
             selectedCategoryId === null
-              ? 'bg-amber-400 text-black border-amber-400 shadow-sm'
-              : 'bg-[#141414] text-neutral-300 border-white/[0.08] hover:border-white/20'
+              ? 'text-black shadow-md'
+              : isLight ? 'bg-black/[0.03] text-neutral-700 border-black/[0.06]' : 'bg-white/[0.04] text-neutral-300 border-white/[0.08] hover:border-white/20'
           }`}
+          style={{
+            backgroundColor: selectedCategoryId === null ? settings.accentColor : undefined,
+            borderColor: selectedCategoryId === null ? settings.accentColor : undefined,
+          }}
         >
           All Categories
         </button>
@@ -222,11 +245,15 @@ export const ExpensesList: React.FC<Props> = ({
             <button
               key={cat.id}
               onClick={() => setSelectedCategoryId(isSelected ? null : cat.id)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border ${
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer border ${
                 isSelected
-                  ? 'bg-amber-400 text-black border-amber-400 shadow-sm'
-                  : 'bg-[#141414] text-neutral-300 border-white/[0.08] hover:border-white/20'
+                  ? 'text-black shadow-md'
+                  : isLight ? 'bg-black/[0.03] text-neutral-700 border-black/[0.06]' : 'bg-white/[0.04] text-neutral-300 border-white/[0.08] hover:border-white/20'
               }`}
+              style={{
+                backgroundColor: isSelected ? settings.accentColor : undefined,
+                borderColor: isSelected ? settings.accentColor : undefined,
+              }}
             >
               <CategoryIcon iconName={cat.icon} size={14} />
               <span>{cat.name}</span>
@@ -235,21 +262,22 @@ export const ExpensesList: React.FC<Props> = ({
         })}
       </div>
 
-      {/* Expanded Payment Filter Sheet */}
+      {/* Expanded Payment Filter Drawer (Floating Glass) */}
       <AnimatePresence>
         {showFiltersDrawer && (
           <motion.div
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
-            className="rounded-2xl p-4 bg-[#161616] border border-white/[0.08] space-y-3 overflow-hidden"
+            className={`rounded-[24px] p-4 ${cardClass} space-y-3 overflow-hidden`}
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-neutral-300 uppercase tracking-wider">Payment Method Filter</span>
+              <span className={`text-[11px] font-bold uppercase tracking-wider ${textSecondary}`}>Payment Method Filter</span>
               {selectedPaymentMethod && (
                 <button
                   onClick={() => setSelectedPaymentMethod(null)}
-                  className="text-xs text-amber-400 hover:underline cursor-pointer"
+                  className="text-xs font-bold cursor-pointer hover:underline"
+                  style={{ color: settings.accentColor }}
                 >
                   Clear filter
                 </button>
@@ -263,11 +291,15 @@ export const ExpensesList: React.FC<Props> = ({
                   <button
                     key={pm}
                     onClick={() => setSelectedPaymentMethod(isSelected ? null : pm)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-amber-400 text-black border-amber-400 font-semibold'
-                        : 'bg-neutral-800 text-neutral-300 border-white/5 hover:border-white/20'
+                        ? 'text-black font-extrabold shadow-sm'
+                        : isLight ? 'bg-neutral-100 text-neutral-700 border-black/5' : 'bg-white/[0.06] text-neutral-300 border-white/5'
                     }`}
+                    style={{
+                      backgroundColor: isSelected ? settings.accentColor : undefined,
+                      borderColor: isSelected ? settings.accentColor : undefined,
+                    }}
                   >
                     {pm}
                   </button>
@@ -278,14 +310,14 @@ export const ExpensesList: React.FC<Props> = ({
         )}
       </AnimatePresence>
 
-      {/* Expenses List Grouped by Month */}
+      {/* Grouped Expenses List */}
       {groupedSections.length === 0 ? (
-        <div className="rounded-3xl p-12 bg-[#141414] border border-white/[0.06] text-center space-y-3">
-          <div className="w-12 h-12 rounded-full bg-neutral-800 text-neutral-400 flex items-center justify-center mx-auto">
+        <div className={`rounded-[28px] p-12 ${cardClass} text-center space-y-3`}>
+          <div className="w-12 h-12 rounded-2xl bg-white/[0.06] text-neutral-400 border border-white/10 flex items-center justify-center mx-auto">
             <Receipt size={24} />
           </div>
-          <p className="text-sm font-semibold text-white">No transactions found</p>
-          <p className="text-xs text-neutral-400 max-w-xs mx-auto">
+          <p className={`text-base font-bold ${textPrimary}`}>No transactions found</p>
+          <p className={`text-xs ${textSecondary} max-w-xs mx-auto`}>
             {searchQuery || selectedCategoryId || selectedPaymentMethod
               ? 'Try changing your search terms or filters.'
               : 'Add your first transaction to start organizing your expenses.'}
@@ -297,7 +329,8 @@ export const ExpensesList: React.FC<Props> = ({
                 setSelectedCategoryId(null);
                 setSelectedPaymentMethod(null);
               }}
-              className="text-xs font-semibold text-amber-400 hover:underline cursor-pointer pt-1"
+              className="text-xs font-bold hover:underline cursor-pointer pt-1"
+              style={{ color: settings.accentColor }}
             >
               Reset all filters
             </button>
@@ -306,17 +339,17 @@ export const ExpensesList: React.FC<Props> = ({
       ) : (
         <div className="space-y-6">
           {groupedSections.map((section) => (
-            <div key={section.title} className="space-y-2">
+            <div key={section.title} className="space-y-2.5">
               <div className="flex items-center justify-between px-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-neutral-400">
+                <span className={`text-[11px] font-extrabold uppercase tracking-wider ${textSecondary}`}>
                   {section.title}
                 </span>
-                <span className="text-xs font-semibold text-neutral-400 tabular-nums">
+                <span className={`text-xs font-bold tabular-nums ${textSecondary}`}>
                   {settings.currencySymbol}{section.total.toLocaleString('en-IN')}
                 </span>
               </div>
 
-              <div className="rounded-2xl bg-[#141414] border border-white/[0.07] divide-y divide-white/[0.05] overflow-hidden">
+              <div className={`rounded-[28px] ${cardClass} divide-y ${isLight ? 'divide-black/[0.05]' : 'divide-white/[0.05]'} overflow-hidden`}>
                 {section.items.map((exp) => {
                   const cat = categoryMap.get(exp.categoryId);
                   const txDate = new Date(exp.transactionDate);
@@ -331,30 +364,30 @@ export const ExpensesList: React.FC<Props> = ({
                     <button
                       key={exp.id}
                       onClick={() => onSelectExpense(exp)}
-                      className="w-full p-4 flex items-center justify-between hover:bg-white/[0.02] transition-colors text-left group cursor-pointer"
+                      className="w-full p-4 flex items-center justify-between hover:bg-white/[0.04] transition-colors text-left group cursor-pointer"
                     >
                       <div className="flex items-center gap-3.5 min-w-0">
                         <div 
-                          className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0"
+                          className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border border-white/5 shadow-sm"
                           style={{ 
-                            backgroundColor: `${cat?.color || '#FFC107'}18`,
-                            color: cat?.color || '#FFC107'
+                            backgroundColor: `${cat?.color || settings.accentColor}18`,
+                            color: cat?.color || settings.accentColor
                           }}
                         >
                           <CategoryIcon iconName={cat?.icon || 'Utensils'} size={18} />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-sm font-semibold text-white truncate group-hover:text-amber-400 transition-colors">
+                          <p className={`text-sm font-bold truncate ${textPrimary} group-hover:text-amber-400 transition-colors`}>
                             {exp.merchant || cat?.name || 'Expense'}
                           </p>
-                          <div className="flex items-center gap-1.5 text-xs text-neutral-400 truncate mt-0.5">
-                            <span className="text-neutral-300 font-medium">{cat?.name}</span>
+                          <div className={`flex items-center gap-1.5 text-xs truncate mt-0.5 ${textSecondary}`}>
+                            <span className="font-medium">{cat?.name}</span>
                             <span>•</span>
-                            <span className="text-neutral-500">{dateStr}</span>
+                            <span>{dateStr}</span>
                             {exp.paymentMethod && (
                               <>
                                 <span>•</span>
-                                <span className="px-1.5 py-0.2 rounded bg-neutral-800 text-neutral-400 text-[10px] font-mono">
+                                <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold ${isLight ? 'bg-black/5' : 'bg-white/10'}`}>
                                   {exp.paymentMethod}
                                 </span>
                               </>
@@ -364,11 +397,11 @@ export const ExpensesList: React.FC<Props> = ({
                       </div>
 
                       <div className="text-right shrink-0 ml-3">
-                        <p className="text-sm font-bold text-white tabular-nums">
+                        <p className={`text-sm font-black tabular-nums ${textPrimary}`}>
                           - {settings.currencySymbol}{(exp.amount / 100).toLocaleString('en-IN')}
                         </p>
                         {exp.note && (
-                          <p className="text-[11px] text-neutral-500 truncate max-w-[140px]">{exp.note}</p>
+                          <p className={`text-[11px] truncate max-w-[140px] ${textSecondary}`}>{exp.note}</p>
                         )}
                       </div>
                     </button>

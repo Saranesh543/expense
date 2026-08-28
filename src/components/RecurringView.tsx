@@ -32,6 +32,13 @@ export const RecurringView: React.FC<Props> = ({
   onToggleActive,
   onDeleteRecurring,
 }) => {
+  const isLight = settings.theme === 'light';
+  const cardClass = isLight ? 'glass-surface-light' : 'glass-surface';
+  const textPrimary = isLight ? 'text-neutral-900' : 'text-white';
+  const textSecondary = isLight ? 'text-neutral-500' : 'text-neutral-400';
+  const iconBadgeBg = isLight ? 'bg-black/[0.04] border-black/[0.08] text-neutral-700' : 'bg-white/[0.06] border-white/10 text-neutral-300';
+  const inputBg = isLight ? 'bg-black/[0.04] border-black/[0.08] text-black placeholder-neutral-400' : 'bg-white/[0.05] border-white/10 text-white placeholder-neutral-500';
+
   const [showAddModal, setShowAddModal] = useState(false);
   const [merchant, setMerchant] = useState('');
   const [amount, setAmount] = useState('');
@@ -82,70 +89,88 @@ export const RecurringView: React.FC<Props> = ({
   };
 
   return (
-    <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 py-6 pb-24 sm:pb-12 space-y-6">
+    <div className="w-full max-w-xl mx-auto px-4 sm:px-6 py-5 pb-28 space-y-5">
       
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">Subscriptions & Recurring</h1>
-          <p className="text-xs text-neutral-400 mt-1">
-            Track fixed monthly commitments and upcoming billing dates
+          <h1 className={`text-2xl sm:text-3xl font-extrabold tracking-tight ${textPrimary}`}>
+            Subscriptions
+          </h1>
+          <p className={`text-xs mt-1 font-medium ${textSecondary}`}>
+            Fixed commitments & recurring billing
           </p>
         </div>
 
         <button
           onClick={() => setShowAddModal(true)}
-          className="flex items-center gap-1.5 px-4 py-2.5 rounded-full text-black font-semibold text-xs shadow-md hover:brightness-110 active:scale-95 transition-all cursor-pointer self-start sm:self-auto"
-          style={{ backgroundColor: settings.accentColor }}
+          className="flex items-center gap-1.5 px-4 py-2.5 rounded-full text-black font-bold text-xs tracking-wide shadow-md transition-all hover:scale-105 active:scale-95 cursor-pointer self-start sm:self-auto"
+          style={{ 
+            backgroundColor: settings.accentColor,
+            boxShadow: `0 6px 18px -2px ${settings.accentColor}50`
+          }}
         >
-          <Plus size={16} strokeWidth={2.5} />
+          <Plus size={16} strokeWidth={2.6} />
           <span>New Subscription</span>
         </button>
       </div>
 
-      {/* Monthly Committed Spend Hero */}
-      <div className="rounded-3xl p-6 bg-gradient-to-b from-[#181818] to-[#121212] border border-white/[0.08] shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <span className="text-xs font-semibold uppercase tracking-widest text-neutral-400">Total Monthly Commitments</span>
+      {/* Monthly Committed Spend Hero Glass Card */}
+      <motion.div 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35 }}
+        className={`rounded-[28px] p-6 sm:p-7 ${cardClass} relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4`}
+      >
+        <div className="space-y-1 z-10">
+          <span className={`text-[10px] font-bold uppercase tracking-widest ${textSecondary}`}>
+            TOTAL MONTHLY COMMITMENT
+          </span>
           <div className="flex items-baseline gap-1">
-            <span className="text-2xl font-bold text-amber-400">{settings.currencySymbol}</span>
-            <span className="text-4xl font-extrabold text-white tabular-nums">
+            <span 
+              className="text-2xl font-black"
+              style={{ color: settings.accentColor }}
+            >
+              {settings.currencySymbol}
+            </span>
+            <span className={`text-4xl font-black tabular-nums ${textPrimary}`}>
               {Math.round(totalMonthlyCommitted).toLocaleString('en-IN')}
             </span>
-            <span className="text-xs text-neutral-500 font-medium ml-1">/ month</span>
+            <span className={`text-xs font-semibold ml-1 ${textSecondary}`}>/ month</span>
           </div>
-          <p className="text-xs text-neutral-400">
+          <p className={`text-xs font-medium ${textSecondary}`}>
             {recurring.filter(r => r.isActive).length} active recurring plans
           </p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-neutral-900/80 border border-white/5 space-y-1 max-w-xs">
-          <div className="flex items-center gap-2 text-xs font-semibold text-neutral-300">
-            <Repeat size={14} className="text-amber-400" />
+        <div className={`p-4 rounded-2xl border space-y-1 max-w-xs z-10 ${iconBadgeBg}`}>
+          <div className="flex items-center gap-2 text-xs font-bold">
+            <Repeat size={14} style={{ color: settings.accentColor }} />
             <span>Auto-Renewing Bills</span>
           </div>
-          <p className="text-[11px] text-neutral-400 leading-relaxed">
+          <p className={`text-[11px] leading-relaxed ${textSecondary}`}>
             Subscriptions are factored into your projected monthly cashflow calculations automatically.
           </p>
         </div>
-      </div>
+      </motion.div>
 
       {/* Recurring Items List */}
       <div className="space-y-3">
-        <h3 className="text-base font-semibold text-white px-1">Active & Paused Services</h3>
+        <h3 className={`text-base font-bold px-1 ${textPrimary}`}>Tracked Services</h3>
 
         {recurring.length === 0 ? (
-          <div className="rounded-3xl p-12 bg-[#141414] border border-white/[0.06] text-center space-y-3">
-            <div className="w-12 h-12 rounded-full bg-neutral-800 text-neutral-400 flex items-center justify-center mx-auto">
+          <div className={`rounded-[28px] p-12 ${cardClass} text-center space-y-3`}>
+            <div className="w-12 h-12 rounded-2xl bg-white/[0.06] text-neutral-400 border border-white/10 flex items-center justify-center mx-auto">
               <Repeat size={24} />
             </div>
-            <p className="text-sm font-semibold text-white">No subscriptions tracked yet</p>
-            <p className="text-xs text-neutral-400 max-w-xs mx-auto">
+            <p className={`text-base font-bold ${textPrimary}`}>No subscriptions tracked yet</p>
+            <p className={`text-xs ${textSecondary} max-w-xs mx-auto`}>
               Add services like Netflix, Spotify, Broadband, Rent, or Gym memberships.
             </p>
             <button
               onClick={() => setShowAddModal(true)}
-              className="text-xs font-semibold text-amber-400 hover:underline cursor-pointer pt-1"
+              className="text-xs font-bold hover:underline cursor-pointer pt-1"
+              style={{ color: settings.accentColor }}
             >
               + Add your first subscription
             </button>
@@ -158,28 +183,29 @@ export const RecurringView: React.FC<Props> = ({
               const formattedNext = nextDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
               return (
-                <div
+                <motion.div
                   key={item.id}
-                  className={`rounded-2xl p-4 border transition-all ${
-                    item.isActive
-                      ? 'bg-[#141414] border-white/[0.08] hover:border-white/20'
-                      : 'bg-[#111111] border-white/[0.04] opacity-60'
+                  initial={{ opacity: 0, scale: 0.98 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className={`rounded-[24px] p-5 ${cardClass} transition-all space-y-3 ${
+                    !item.isActive && 'opacity-60'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <div 
-                        className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0"
+                        className="w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0"
                         style={{ 
-                          backgroundColor: `${cat?.color || '#FFC107'}18`,
-                          color: cat?.color || '#FFC107'
+                          backgroundColor: `${cat?.color || settings.accentColor}18`,
+                          borderColor: `${cat?.color || settings.accentColor}30`,
+                          color: cat?.color || settings.accentColor
                         }}
                       >
                         <CategoryIcon iconName={cat?.icon || 'Repeat'} size={18} />
                       </div>
                       <div>
-                        <h4 className="text-sm font-bold text-white">{item.merchant}</h4>
-                        <p className="text-xs text-neutral-400 capitalize flex items-center gap-1.5 mt-0.5">
+                        <h4 className={`text-sm font-extrabold ${textPrimary}`}>{item.merchant}</h4>
+                        <p className={`text-xs capitalize flex items-center gap-1.5 mt-0.5 ${textSecondary}`}>
                           <span>{item.frequency}</span>
                           <span>•</span>
                           <span>Next: {formattedNext}</span>
@@ -188,12 +214,12 @@ export const RecurringView: React.FC<Props> = ({
                     </div>
 
                     <div className="text-right">
-                      <p className="text-sm font-bold text-white tabular-nums">
+                      <p className={`text-sm font-black tabular-nums ${textPrimary}`}>
                         {settings.currencySymbol}{(item.amount / 100).toLocaleString('en-IN')}
                       </p>
-                      <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full inline-block mt-1 ${
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full inline-block mt-1 ${
                         item.isActive
-                          ? 'bg-emerald-500/10 text-emerald-400'
+                          ? 'bg-emerald-500/15 text-emerald-400'
                           : 'bg-neutral-800 text-neutral-400'
                       }`}>
                         {item.isActive ? 'Active' : 'Paused'}
@@ -202,26 +228,28 @@ export const RecurringView: React.FC<Props> = ({
                   </div>
 
                   {item.note && (
-                    <p className="text-xs text-neutral-400 mt-2.5 pt-2 border-t border-white/[0.04]">
+                    <p className={`text-xs pt-2 border-t ${isLight ? 'border-black/5' : 'border-white/5'} ${textSecondary}`}>
                       {item.note}
                     </p>
                   )}
 
                   {/* Actions */}
-                  <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-white/[0.04] text-xs">
+                  <div className={`flex items-center justify-between pt-2 border-t ${isLight ? 'border-black/5' : 'border-white/5'} text-xs font-semibold`}>
                     <button
                       onClick={() => onToggleActive(item.id)}
-                      className="text-neutral-400 hover:text-white flex items-center gap-1 cursor-pointer transition-colors"
+                      className={`flex items-center gap-1.5 cursor-pointer transition-colors ${
+                        item.isActive ? textSecondary : 'text-emerald-400'
+                      }`}
                     >
                       {item.isActive ? (
                         <>
-                          <PauseCircle size={14} />
+                          <PauseCircle size={15} />
                           <span>Pause</span>
                         </>
                       ) : (
                         <>
-                          <PlayCircle size={14} className="text-emerald-400" />
-                          <span className="text-emerald-400 font-semibold">Resume</span>
+                          <PlayCircle size={15} />
+                          <span>Resume</span>
                         </>
                       )}
                     </button>
@@ -234,25 +262,25 @@ export const RecurringView: React.FC<Props> = ({
                       <span>Remove</span>
                     </button>
                   </div>
-                </div>
+                </motion.div>
               );
             })}
           </div>
         )}
       </div>
 
-      {/* Add Subscription Modal */}
+      {/* Add Subscription Modal (Translucent Floating Glass) */}
       <AnimatePresence>
         {showAddModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              className="w-full max-w-md bg-[#161616] border border-white/[0.1] rounded-3xl p-6 shadow-2xl space-y-4"
+              className={`w-full max-w-md ${isLight ? 'glass-surface-light-elevated text-black' : 'glass-surface-elevated text-white'} rounded-[28px] p-6 shadow-2xl space-y-4`}
             >
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-white">Add Recurring Subscription</h3>
+                <h3 className="text-base font-bold">Add Recurring Subscription</h3>
                 <button
                   onClick={() => setShowAddModal(false)}
                   className="p-1 rounded-full text-neutral-400 hover:text-white cursor-pointer"
@@ -263,7 +291,7 @@ export const RecurringView: React.FC<Props> = ({
 
               <form onSubmit={handleSave} className="space-y-4">
                 <div>
-                  <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block mb-1">
+                  <label className={`text-[10px] font-bold uppercase tracking-wider block mb-1 ${textSecondary}`}>
                     Service / Merchant Name
                   </label>
                   <input
@@ -272,13 +300,13 @@ export const RecurringView: React.FC<Props> = ({
                     placeholder="e.g. Netflix, Spotify, Rent"
                     value={merchant}
                     onChange={(e) => setMerchant(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-white/[0.08] text-white text-sm focus:outline-none focus:border-amber-400/50"
+                    className={`w-full px-4 py-2.5 rounded-2xl border text-sm font-medium focus:outline-none ${inputBg}`}
                   />
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block mb-1">
+                    <label className={`text-[10px] font-bold uppercase tracking-wider block mb-1 ${textSecondary}`}>
                       Amount ({settings.currencySymbol})
                     </label>
                     <input
@@ -288,18 +316,18 @@ export const RecurringView: React.FC<Props> = ({
                       placeholder="0.00"
                       value={amount}
                       onChange={(e) => setAmount(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-white/[0.08] text-white text-sm tabular-nums focus:outline-none focus:border-amber-400/50"
+                      className={`w-full px-4 py-2.5 rounded-2xl border text-sm font-bold tabular-nums focus:outline-none ${inputBg}`}
                     />
                   </div>
 
                   <div>
-                    <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block mb-1">
+                    <label className={`text-[10px] font-bold uppercase tracking-wider block mb-1 ${textSecondary}`}>
                       Frequency
                     </label>
                     <select
                       value={frequency}
                       onChange={(e: any) => setFrequency(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-white/[0.08] text-white text-sm focus:outline-none focus:border-amber-400/50 cursor-pointer"
+                      className={`w-full px-4 py-2.5 rounded-2xl border text-sm font-medium focus:outline-none cursor-pointer ${inputBg}`}
                     >
                       <option value="monthly">Monthly</option>
                       <option value="yearly">Yearly</option>
@@ -310,13 +338,13 @@ export const RecurringView: React.FC<Props> = ({
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block mb-1">
+                  <label className={`text-[10px] font-bold uppercase tracking-wider block mb-1 ${textSecondary}`}>
                     Category
                   </label>
                   <select
                     value={categoryId}
                     onChange={(e) => setCategoryId(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-white/[0.08] text-white text-sm focus:outline-none focus:border-amber-400/50 cursor-pointer"
+                    className={`w-full px-4 py-2.5 rounded-2xl border text-sm font-medium focus:outline-none cursor-pointer ${inputBg}`}
                   >
                     {categories.map(c => (
                       <option key={c.id} value={c.id}>{c.name}</option>
@@ -325,19 +353,19 @@ export const RecurringView: React.FC<Props> = ({
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block mb-1">
+                  <label className={`text-[10px] font-bold uppercase tracking-wider block mb-1 ${textSecondary}`}>
                     First Billing Date
                   </label>
                   <input
                     type="date"
                     value={billingDate}
                     onChange={(e) => setBillingDate(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-white/[0.08] text-white text-sm focus:outline-none focus:border-amber-400/50"
+                    className={`w-full px-4 py-2.5 rounded-2xl border text-sm font-medium focus:outline-none ${inputBg}`}
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block mb-1">
+                  <label className={`text-[10px] font-bold uppercase tracking-wider block mb-1 ${textSecondary}`}>
                     Note (Optional)
                   </label>
                   <input
@@ -345,7 +373,7 @@ export const RecurringView: React.FC<Props> = ({
                     placeholder="Plan tier, account details, etc."
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-white/[0.08] text-white text-sm focus:outline-none focus:border-amber-400/50"
+                    className={`w-full px-4 py-2.5 rounded-2xl border text-sm font-medium focus:outline-none ${inputBg}`}
                   />
                 </div>
 
@@ -353,13 +381,13 @@ export const RecurringView: React.FC<Props> = ({
                   <button
                     type="button"
                     onClick={() => setShowAddModal(false)}
-                    className="px-4 py-2.5 rounded-xl text-neutral-400 hover:text-white text-xs font-semibold transition-colors cursor-pointer"
+                    className={`px-4 py-2.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${textSecondary}`}
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2.5 rounded-xl text-black text-xs font-bold shadow-md hover:brightness-110 transition-all cursor-pointer"
+                    className="px-5 py-2.5 rounded-full text-black text-xs font-bold shadow-md transition-all hover:scale-105 cursor-pointer"
                     style={{ backgroundColor: settings.accentColor }}
                   >
                     Save Subscription

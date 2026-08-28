@@ -9,7 +9,9 @@ import {
   ArrowUpRight, 
   Calendar, 
   CreditCard,
-  ChevronRight
+  ChevronRight,
+  Wallet,
+  Receipt
 } from 'lucide-react';
 import { motion } from 'motion/react';
 
@@ -34,6 +36,8 @@ export const HomeDashboard: React.FC<Props> = ({
   onNavigateToReports,
   onNavigateToSettings
 }) => {
+  const isLight = settings.theme === 'light';
+
   const categoryMap = useMemo(() => {
     const map = new Map<string, Category>();
     categories.forEach(c => map.set(c.id, c));
@@ -146,69 +150,106 @@ export const HomeDashboard: React.FC<Props> = ({
       day: 'numeric',
       month: 'long',
       year: 'numeric'
-    });
+    }).toUpperCase();
   }, []);
 
-  return (
-    <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 py-6 pb-24 sm:pb-12 space-y-6">
-      
-      {/* Header & Greeting */}
-      <motion.div 
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
-        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-      >
-        <div>
-          <p className="text-sm font-medium text-neutral-400">{greeting}{settings.userName ? ',' : ''}</p>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white flex items-center gap-2">
-            {settings.userName || 'Expense Tracker'} <span className="inline-block animate-wave">👋</span>
-          </h1>
-          <p className="text-xs text-neutral-500 font-medium tracking-wide uppercase mt-0.5">{formattedDate}</p>
-        </div>
+  const cardClass = isLight ? 'glass-surface-light' : 'glass-surface';
+  const elevatedCardClass = isLight ? 'glass-surface-light-elevated' : 'glass-surface-elevated';
+  const textPrimary = isLight ? 'text-neutral-900' : 'text-white';
+  const textSecondary = isLight ? 'text-neutral-500' : 'text-neutral-400';
+  const iconBadgeBg = isLight ? 'bg-black/[0.04] border-black/[0.08] text-neutral-700' : 'bg-white/[0.06] border-white/10 text-neutral-300';
 
-        <div className="flex items-center gap-2.5 self-start sm:self-auto mt-2 sm:mt-0">
-          <button
-            onClick={onOpenAddModal}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-full text-black font-semibold text-sm shadow-lg shadow-amber-500/20 hover:brightness-110 active:scale-95 transition-all cursor-pointer"
-            style={{ backgroundColor: settings.accentColor }}
-          >
-            <Plus size={18} strokeWidth={2.5} />
-            <span>Add Expense</span>
-          </button>
+  return (
+    <div className="w-full max-w-xl mx-auto px-4 sm:px-6 py-5 pb-28 space-y-5">
+      
+      {/* 1. Top Hero Greeting Glass Card */}
+      <motion.div 
+        initial={{ opacity: 0, y: -12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+        className={`rounded-[28px] p-6 sm:p-7 ${cardClass} relative overflow-hidden`}
+      >
+        {/* Soft specular light refraction effect */}
+        <div 
+          className="absolute -top-16 -right-16 w-48 h-48 rounded-full blur-3xl pointer-events-none opacity-40"
+          style={{ backgroundColor: settings.accentColor }}
+        />
+
+        <div className="relative z-10 space-y-3">
+          <div>
+            <p className={`text-sm font-medium ${textSecondary}`}>
+              {greeting}
+            </p>
+            <h1 className={`text-2xl sm:text-3xl font-extrabold tracking-tight ${textPrimary} flex items-center gap-2 mt-0.5`}>
+              {settings.userName || 'Expense Tracker'} <span className="inline-block animate-wave">👋</span>
+            </h1>
+            <p className={`text-[11px] font-bold tracking-wider uppercase mt-1.5 opacity-70 ${textSecondary}`}>
+              {formattedDate} •
+            </p>
+          </div>
+
+          <div className="pt-2">
+            <button
+              id="hero-add-expense-btn"
+              onClick={onOpenAddModal}
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-full font-bold text-black text-sm tracking-wide transition-all duration-200 hover:scale-[1.03] active:scale-[0.97] cursor-pointer"
+              style={{ 
+                backgroundColor: settings.accentColor,
+                boxShadow: `0 10px 24px -4px ${settings.accentColor}55, 0 4px 10px -2px ${settings.accentColor}35`
+              }}
+            >
+              <Plus size={18} strokeWidth={2.5} />
+              <span>Add Expense</span>
+            </button>
+          </div>
         </div>
       </motion.div>
 
-      {/* Main Monthly Hero Section */}
+      {/* 2. Monthly Spending Panel (Frosted Glass Card with Inset Track) */}
       <motion.div 
-        initial={{ opacity: 0, scale: 0.98 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.35, delay: 0.05 }}
-        className="relative overflow-hidden rounded-3xl p-6 sm:p-8 bg-gradient-to-b from-[#181818] to-[#121212] border border-white/[0.08] shadow-2xl"
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: 0.08 }}
+        className={`rounded-[28px] p-6 sm:p-7 ${cardClass} relative overflow-hidden`}
       >
-        <div className="absolute -top-24 -right-24 w-64 h-64 rounded-full bg-amber-500/10 blur-3xl pointer-events-none" />
-        
+        {/* Secondary ambient specular reflection */}
+        <div className="absolute -bottom-20 -left-20 w-44 h-44 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none" />
+
         <div className="relative z-10 space-y-4">
-          <div className="flex items-baseline justify-between">
-            <span className="text-xs font-semibold uppercase tracking-widest text-neutral-400">Total Spent this Month</span>
-            <span className="text-xs text-neutral-400 font-medium">
+          <div className="flex items-center justify-between">
+            <span className={`text-[11px] font-bold uppercase tracking-widest ${textSecondary}`}>
+              TOTAL SPENT THIS MONTH
+            </span>
+            <span className={`text-xs font-semibold ${textSecondary}`}>
               {settings.monthlyBudget > 0 
                 ? `Budget: ${settings.currencySymbol}${settings.monthlyBudget.toLocaleString('en-IN')}`
                 : 'No budget set'}
             </span>
           </div>
 
-          <div className="flex items-baseline gap-1">
-            <span className="text-3xl sm:text-4xl font-bold text-amber-400/90">{settings.currencySymbol}</span>
-            <span className="text-4xl sm:text-6xl font-extrabold tracking-tight text-white tabular-nums">
-              {monthlySpent.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-            </span>
+          <div className="flex items-center justify-between">
+            <div className="flex items-baseline gap-1.5">
+              <span 
+                className="text-3xl sm:text-4xl font-black tabular-nums"
+                style={{ color: settings.accentColor }}
+              >
+                {settings.currencySymbol}
+              </span>
+              <span className={`text-4xl sm:text-5xl font-black tracking-tight tabular-nums ${textPrimary}`}>
+                {monthlySpent.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+              </span>
+            </div>
+
+            {/* Frosted Wallet Badge */}
+            <div className={`w-13 h-13 rounded-2xl border flex items-center justify-center shadow-lg transition-transform hover:scale-105 ${iconBadgeBg}`}>
+              <Wallet size={22} strokeWidth={2} />
+            </div>
           </div>
 
-          {/* Minimalist Floating Budget Bar */}
-          <div className="space-y-2 pt-2">
+          {/* Slim Inset Glowing Glass Progress Bar Track */}
+          <div className="space-y-2 pt-1">
             <div className="flex justify-between text-xs">
-              <span className="text-neutral-400 font-medium">
+              <span className={`font-medium ${textSecondary}`}>
                 {settings.monthlyBudget > 0 ? (
                   budgetProgress >= 100 ? (
                     <span className="text-rose-400 font-semibold">Budget Exceeded</span>
@@ -216,15 +257,20 @@ export const HomeDashboard: React.FC<Props> = ({
                     <span>{settings.currencySymbol}{remainingBudget.toLocaleString('en-IN')} remaining</span>
                   )
                 ) : (
-                  <span>Set a budget in Settings to track your monthly limit</span>
+                  <span className="flex items-center gap-1.5">
+                    Set a budget in Settings to track your monthly limit <span className="opacity-60">➖</span>
+                  </span>
                 )}
               </span>
-              <span className="font-bold text-amber-400 tabular-nums">
-                {settings.monthlyBudget > 0 ? `${Math.round(budgetProgress)}%` : '—'}
+              <span 
+                className="font-bold tabular-nums"
+                style={{ color: settings.accentColor }}
+              >
+                {settings.monthlyBudget > 0 ? `${Math.round(budgetProgress)}%` : ''}
               </span>
             </div>
 
-            <div className="w-full h-2.5 rounded-full bg-neutral-800/80 overflow-hidden p-0.5 border border-white/5">
+            <div className={`w-full h-3 rounded-full p-0.5 border overflow-hidden ${isLight ? 'bg-neutral-200/70 border-black/5' : 'bg-black/40 border-white/8'}`}>
               <motion.div 
                 initial={{ width: 0 }}
                 animate={{ width: `${settings.monthlyBudget > 0 ? Math.min(budgetProgress, 100) : 0}%` }}
@@ -232,7 +278,9 @@ export const HomeDashboard: React.FC<Props> = ({
                 className="h-full rounded-full transition-all"
                 style={{ 
                   backgroundColor: budgetProgress > 90 ? '#F05A67' : settings.accentColor,
-                  boxShadow: `0 0 12px ${budgetProgress > 90 ? 'rgba(240,90,103,0.5)' : 'rgba(255,193,7,0.4)'}`
+                  boxShadow: settings.monthlyBudget > 0 
+                    ? `0 0 14px ${budgetProgress > 90 ? 'rgba(240,90,103,0.6)' : `${settings.accentColor}80`}`
+                    : 'none'
                 }}
               />
             </div>
@@ -240,100 +288,127 @@ export const HomeDashboard: React.FC<Props> = ({
         </div>
       </motion.div>
 
-      {/* Floating Smart Insight & Quick Metric Pills */}
+      {/* 3. Floating Notification / Empty State Banner */}
+      <motion.div 
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: 0.14 }}
+        className={`rounded-[24px] p-4 sm:p-5 ${cardClass} flex items-center gap-3.5`}
+      >
+        <div 
+          className={`w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 shadow-inner ${iconBadgeBg}`}
+          style={{ color: settings.accentColor }}
+        >
+          <Sparkles size={20} strokeWidth={2.2} />
+        </div>
+        <div className={`text-xs sm:text-sm ${textSecondary} leading-relaxed`}>
+          {topCategoryThisMonth ? (
+            <span>
+              <strong className={textPrimary}>{topCategoryThisMonth.name}</strong> accounts for the largest share this month ({settings.currencySymbol}{topCategoryThisMonth.amount.toLocaleString('en-IN')}).
+            </span>
+          ) : expenses.length === 0 ? (
+            <span>
+              No transactions recorded yet.<br className="hidden sm:inline" />
+              Tap <strong className={textPrimary}>+ Add Expense</strong> above to log your first transaction.
+            </span>
+          ) : (
+            <span>You're maintaining a steady pace. Keep tracking your daily transactions.</span>
+          )}
+        </div>
+      </motion.div>
+
+      {/* 4. Stat Cards (Spent Today, Avg Expense, Budget Status) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         
-        {/* Dynamic AI / Pattern Insight */}
+        {/* Spent Today */}
         <motion.div 
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3, delay: 0.1 }}
-          className="sm:col-span-3 rounded-2xl p-4 bg-[#161616]/90 border border-white/[0.08] flex items-center gap-3 backdrop-blur-md"
+          initial={{ opacity: 0, scale: 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.35, delay: 0.18 }}
+          className={`rounded-[24px] p-4 sm:p-5 ${cardClass} flex items-center justify-between`}
         >
-          <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-400 shrink-0">
-            <Sparkles size={18} />
-          </div>
-          <div className="text-sm text-neutral-300">
-            {topCategoryThisMonth ? (
-              <span>
-                <strong className="text-white">{topCategoryThisMonth.name}</strong> accounts for largest share this month ({settings.currencySymbol}{topCategoryThisMonth.amount.toLocaleString('en-IN')}).
-              </span>
-            ) : expenses.length === 0 ? (
-              <span>No transactions recorded yet. Tap <strong>+ Add Expense</strong> above to log your first transaction.</span>
-            ) : (
-              <span>You're maintaining a steady pace. Keep tracking your daily transactions.</span>
-            )}
-          </div>
-        </motion.div>
-
-        {/* Metric Pill: Today's Spend */}
-        <div className="rounded-2xl p-4 bg-[#141414] border border-white/[0.06] flex items-center justify-between">
           <div>
-            <p className="text-xs font-medium text-neutral-400 uppercase tracking-wider">Spent Today</p>
-            <p className="text-xl font-bold text-white tabular-nums mt-1">
+            <p className={`text-[10px] font-bold uppercase tracking-wider ${textSecondary}`}>SPENT TODAY</p>
+            <p className={`text-2xl font-black tabular-nums mt-1 ${textPrimary}`}>
               {settings.currencySymbol}{todaySpent.toLocaleString('en-IN')}
             </p>
           </div>
-          <div className="p-2.5 rounded-xl bg-neutral-800 text-neutral-300">
+          <div className={`w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 ${iconBadgeBg}`}>
             <Calendar size={18} />
           </div>
-        </div>
+        </motion.div>
 
-        {/* Metric Pill: Avg Expense */}
-        <div className="rounded-2xl p-4 bg-[#141414] border border-white/[0.06] flex items-center justify-between">
+        {/* Avg Transaction */}
+        <motion.div 
+          initial={{ opacity: 0, scale: 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.35, delay: 0.22 }}
+          className={`rounded-[24px] p-4 sm:p-5 ${cardClass} flex items-center justify-between`}
+        >
           <div>
-            <p className="text-xs font-medium text-neutral-400 uppercase tracking-wider">Avg Transaction</p>
-            <p className="text-xl font-bold text-white tabular-nums mt-1">
+            <p className={`text-[10px] font-bold uppercase tracking-wider ${textSecondary}`}>AVG TRANSACTION</p>
+            <p className={`text-2xl font-black tabular-nums mt-1 ${textPrimary}`}>
               {settings.currencySymbol}
               {expenses.length > 0 
                 ? Math.round(monthlySpent / (expenses.length || 1)).toLocaleString('en-IN')
                 : '0'}
             </p>
           </div>
-          <div className="p-2.5 rounded-xl bg-neutral-800 text-neutral-300">
+          <div className={`w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 ${iconBadgeBg}`}>
             <CreditCard size={18} />
           </div>
-        </div>
+        </motion.div>
 
-        {/* Metric Pill: Monthly Pace */}
-        <div className="rounded-2xl p-4 bg-[#141414] border border-white/[0.06] flex items-center justify-between">
+        {/* Budget Status */}
+        <motion.div 
+          initial={{ opacity: 0, scale: 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.35, delay: 0.26 }}
+          className={`rounded-[24px] p-4 sm:p-5 ${cardClass} flex items-center justify-between`}
+        >
           <div>
-            <p className="text-xs font-medium text-neutral-400 uppercase tracking-wider">Budget Status</p>
-            <p className="text-base font-bold text-emerald-400 flex items-center gap-1 mt-1">
+            <p className={`text-[10px] font-bold uppercase tracking-wider ${textSecondary}`}>BUDGET STATUS</p>
+            <p className="text-base font-extrabold text-emerald-400 flex items-center gap-1 mt-1.5">
               <TrendingUp size={16} />
               {settings.monthlyBudget > 0 ? (budgetProgress < 85 ? 'On Target' : 'Review Spend') : 'No Limit'}
             </p>
           </div>
           <button 
             onClick={onNavigateToReports}
-            className="text-xs text-amber-400 font-semibold hover:underline flex items-center gap-0.5 cursor-pointer"
+            className="w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 transition-transform hover:scale-105 cursor-pointer"
+            style={{ 
+              backgroundColor: `${settings.accentColor}18`,
+              borderColor: `${settings.accentColor}30`,
+              color: settings.accentColor
+            }}
+            title="View Analytics"
           >
-            Reports <ArrowUpRight size={14} />
+            <ArrowUpRight size={18} />
           </button>
-        </div>
+        </motion.div>
 
       </div>
 
-      {/* 7-Day Spending Trend Interactive Graph */}
+      {/* 5. 7-Day Spending Rhythm Interactive Graph */}
       <motion.div
         initial={{ opacity: 0, y: 15 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, delay: 0.15 }}
-        className="rounded-3xl p-5 sm:p-6 bg-[#141414] border border-white/[0.07] space-y-4"
+        transition={{ duration: 0.4, delay: 0.28 }}
+        className={`rounded-[28px] p-5 sm:p-6 ${cardClass} space-y-4`}
       >
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-base font-semibold text-white">7-Day Spending Rhythm</h3>
-            <p className="text-xs text-neutral-400">Daily expenses over the past week</p>
+            <h3 className={`text-base font-bold ${textPrimary}`}>7-Day Spending Rhythm</h3>
+            <p className={`text-xs ${textSecondary}`}>Daily expense fluctuations over the past week</p>
           </div>
-          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-neutral-800 text-neutral-300">
+          <span className={`text-[11px] font-bold px-3 py-1 rounded-full border ${iconBadgeBg}`}>
             Past 7 Days
           </span>
         </div>
 
         {/* Interactive Bar Chart */}
         <div className="pt-4 pb-2">
-          <div className="h-36 flex items-end justify-between gap-2 sm:gap-4 px-2">
+          <div className="h-36 flex items-end justify-between gap-2 sm:gap-3 px-2">
             {weeklyTrendData.map((item, idx) => {
               const heightPercent = maxDailyAmount > 0 ? (item.amount / maxDailyAmount) * 100 : 0;
               const isToday = idx === 6;
@@ -341,22 +416,27 @@ export const HomeDashboard: React.FC<Props> = ({
               return (
                 <div key={item.dateStr} className="flex-1 flex flex-col items-center gap-2 group relative">
                   {/* Tooltip on hover */}
-                  <div className="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-8 bg-neutral-900 border border-white/10 text-white text-[11px] font-semibold px-2 py-0.5 rounded shadow-lg pointer-events-none whitespace-nowrap z-20 tabular-nums">
+                  <div className={`opacity-0 group-hover:opacity-100 transition-opacity absolute -top-8 border text-[11px] font-bold px-2 py-0.5 rounded shadow-xl pointer-events-none whitespace-nowrap z-20 tabular-nums ${isLight ? 'bg-white border-black/10 text-black' : 'bg-neutral-900 border-white/10 text-white'}`}>
                     {settings.currencySymbol}{Math.round(item.amount).toLocaleString('en-IN')}
                   </div>
 
-                  <div className="w-full max-w-[36px] bg-neutral-800/60 rounded-t-lg overflow-hidden flex items-end h-full">
+                  <div className={`w-full max-w-[34px] rounded-t-xl overflow-hidden flex items-end h-full ${isLight ? 'bg-neutral-200/60' : 'bg-black/30'}`}>
                     <motion.div
                       initial={{ height: 0 }}
                       animate={{ height: `${Math.max(heightPercent, 4)}%` }}
                       transition={{ duration: 0.5, delay: idx * 0.05 }}
-                      className={`w-full rounded-t-lg transition-colors ${
-                        isToday ? 'bg-amber-400' : 'bg-neutral-600 group-hover:bg-amber-400/70'
-                      }`}
+                      className="w-full rounded-t-xl transition-all duration-300"
+                      style={{ 
+                        backgroundColor: isToday ? settings.accentColor : isLight ? 'rgba(0,0,0,0.2)' : 'rgba(255,255,255,0.2)',
+                        boxShadow: isToday ? `0 0 12px ${settings.accentColor}80` : 'none'
+                      }}
                     />
                   </div>
 
-                  <span className={`text-[11px] font-medium ${isToday ? 'text-amber-400 font-bold' : 'text-neutral-400'}`}>
+                  <span 
+                    className={`text-[11px] font-semibold tracking-tight ${isToday ? 'font-bold' : textSecondary}`}
+                    style={{ color: isToday ? settings.accentColor : undefined }}
+                  >
                     {item.dayLabel}
                   </span>
                 </div>
@@ -366,30 +446,32 @@ export const HomeDashboard: React.FC<Props> = ({
         </div>
       </motion.div>
 
-      {/* Recent Transactions List */}
+      {/* 6. Recent Transactions List */}
       <div className="space-y-3">
         <div className="flex items-center justify-between px-1">
-          <h3 className="text-base font-semibold text-white">Recent Transactions</h3>
+          <h3 className={`text-base font-bold ${textPrimary}`}>Recent Transactions</h3>
           <button 
             onClick={onNavigateToExpenses}
-            className="text-xs font-semibold text-amber-400 hover:text-amber-300 flex items-center gap-1 cursor-pointer transition-colors"
+            className="text-xs font-bold flex items-center gap-1 transition-transform hover:translate-x-0.5 cursor-pointer"
+            style={{ color: settings.accentColor }}
           >
             View All <ChevronRight size={14} />
           </button>
         </div>
 
         {recentExpenses.length === 0 ? (
-          <div className="rounded-2xl p-8 bg-[#141414] border border-white/[0.06] text-center space-y-2">
-            <p className="text-sm text-neutral-400">No expenses recorded yet.</p>
+          <div className={`rounded-[24px] p-8 ${cardClass} text-center space-y-2`}>
+            <p className={`text-sm ${textSecondary}`}>No expenses recorded yet.</p>
             <button
               onClick={onOpenAddModal}
-              className="text-xs font-semibold text-amber-400 hover:underline cursor-pointer"
+              className="text-xs font-bold cursor-pointer hover:underline"
+              style={{ color: settings.accentColor }}
             >
               + Add your first expense
             </button>
           </div>
         ) : (
-          <div className="rounded-2xl bg-[#141414] border border-white/[0.07] divide-y divide-white/[0.05] overflow-hidden">
+          <div className={`rounded-[28px] ${cardClass} divide-y ${isLight ? 'divide-black/[0.05]' : 'divide-white/[0.05]'} overflow-hidden`}>
             {recentExpenses.map((exp) => {
               const cat = categoryMap.get(exp.categoryId);
               const txDate = new Date(exp.transactionDate);
@@ -399,30 +481,30 @@ export const HomeDashboard: React.FC<Props> = ({
                 <button
                   key={exp.id}
                   onClick={() => onSelectExpense(exp)}
-                  className="w-full p-4 flex items-center justify-between hover:bg-white/[0.02] transition-colors text-left group cursor-pointer"
+                  className={`w-full p-4 flex items-center justify-between hover:bg-white/[0.04] transition-colors text-left group cursor-pointer`}
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
                     <div 
-                      className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0"
+                      className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border border-white/5 shadow-sm"
                       style={{ 
-                        backgroundColor: `${cat?.color || '#FFC107'}18`,
-                        color: cat?.color || '#FFC107'
+                        backgroundColor: `${cat?.color || settings.accentColor}18`,
+                        color: cat?.color || settings.accentColor
                       }}
                     >
                       <CategoryIcon iconName={cat?.icon || 'Utensils'} size={18} />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-white truncate group-hover:text-amber-400 transition-colors">
+                      <p className={`text-sm font-semibold truncate ${textPrimary} group-hover:text-amber-400 transition-colors`}>
                         {exp.merchant || cat?.name || 'Expense'}
                       </p>
-                      <p className="text-xs text-neutral-400 truncate flex items-center gap-1.5 mt-0.5">
+                      <p className={`text-xs truncate flex items-center gap-1.5 mt-0.5 ${textSecondary}`}>
                         <span>{cat?.name}</span>
                         <span>•</span>
                         <span>{timeString}</span>
                         {exp.paymentMethod && (
                           <>
                             <span>•</span>
-                            <span className="text-neutral-500 font-mono text-[10px] uppercase">{exp.paymentMethod}</span>
+                            <span className="font-mono text-[10px] uppercase opacity-75">{exp.paymentMethod}</span>
                           </>
                         )}
                       </p>
@@ -430,11 +512,11 @@ export const HomeDashboard: React.FC<Props> = ({
                   </div>
 
                   <div className="text-right shrink-0 ml-3">
-                    <p className="text-sm font-bold text-white tabular-nums">
+                    <p className={`text-sm font-black tabular-nums ${textPrimary}`}>
                       - {settings.currencySymbol}{(exp.amount / 100).toLocaleString('en-IN')}
                     </p>
                     {exp.note && (
-                      <p className="text-[11px] text-neutral-500 truncate max-w-[120px]">{exp.note}</p>
+                      <p className={`text-[11px] truncate max-w-[120px] ${textSecondary}`}>{exp.note}</p>
                     )}
                   </div>
                 </button>

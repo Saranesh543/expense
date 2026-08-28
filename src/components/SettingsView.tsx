@@ -13,9 +13,11 @@ import {
   Plus, 
   Trash2, 
   Check, 
-  X,
-  User,
-  ShieldCheck
+  X, 
+  User, 
+  ShieldCheck,
+  Sun,
+  Moon
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -61,8 +63,15 @@ export const SettingsView: React.FC<Props> = ({
   onImportJSON,
   onResetData,
 }) => {
+  const isLight = settings.theme === 'light';
+  const cardClass = isLight ? 'glass-surface-light' : 'glass-surface';
+  const textPrimary = isLight ? 'text-neutral-900' : 'text-white';
+  const textSecondary = isLight ? 'text-neutral-500' : 'text-neutral-400';
+  const inputBg = isLight ? 'bg-black/[0.04] border-black/[0.08] text-black placeholder-neutral-400' : 'bg-white/[0.05] border-white/10 text-white placeholder-neutral-500';
+  const iconBadgeBg = isLight ? 'bg-black/[0.04] border-black/[0.08] text-neutral-700' : 'bg-white/[0.06] border-white/10 text-neutral-300';
+
   const [budgetInput, setBudgetInput] = useState(settings.monthlyBudget.toString());
-  const [userNameInput, setUserNameInput] = useState(settings.userName || 'Saran');
+  const [userNameInput, setUserNameInput] = useState(settings.userName || 'Expense Tracker');
   const [reminderTimeInput, setReminderTimeInput] = useState(settings.dailyReminderTime || '20:00');
   
   // Custom category modal state
@@ -82,7 +91,7 @@ export const SettingsView: React.FC<Props> = ({
 
   const handleSaveBudget = () => {
     const num = Number(budgetInput);
-    if (!isNaN(num) && num > 0) {
+    if (!isNaN(num) && num >= 0) {
       onUpdateSettings({ monthlyBudget: num, userName: userNameInput, dailyReminderTime: reminderTimeInput });
       triggerSavedToast();
     }
@@ -120,41 +129,50 @@ export const SettingsView: React.FC<Props> = ({
   };
 
   return (
-    <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 py-6 pb-24 sm:pb-12 space-y-6">
+    <div className="w-full max-w-xl mx-auto px-4 sm:px-6 py-5 pb-28 space-y-5">
       
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">Settings & Preferences</h1>
-          <p className="text-xs text-neutral-400 mt-1">
-            Personalize your financial workspace, categories, and backups
+          <h1 className={`text-2xl sm:text-3xl font-extrabold tracking-tight ${textPrimary}`}>
+            Settings
+          </h1>
+          <p className={`text-xs mt-1 font-medium ${textSecondary}`}>
+            Personalize your workspace & appearance
           </p>
         </div>
 
         {savedToast && (
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-semibold border border-emerald-500/30 animate-fade-in">
+          <div className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-bold border border-emerald-500/30">
             <Check size={14} />
-            <span>Settings Saved</span>
+            <span>Saved</span>
           </div>
         )}
       </div>
 
       {/* Section 1: User & Monthly Budget */}
-      <div className="rounded-3xl p-6 bg-[#141414] border border-white/[0.07] space-y-4">
+      <motion.div 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className={`rounded-[28px] p-6 ${cardClass} space-y-4`}
+      >
         <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-xl bg-amber-500/10 text-amber-400">
-            <Wallet size={18} />
+          <div className={`w-10 h-10 rounded-2xl border flex items-center justify-center ${iconBadgeBg}`} style={{ color: settings.accentColor }}>
+            <Wallet size={18} strokeWidth={2.4} />
           </div>
-          <h3 className="text-base font-semibold text-white">Monthly Target & Profile</h3>
+          <div>
+            <h3 className={`text-base font-bold ${textPrimary}`}>Budget & Profile</h3>
+            <p className={`text-xs ${textSecondary}`}>Customize your monthly spending cap and name</p>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
           <div>
-            <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block mb-1.5">
+            <label className={`text-[10px] font-bold uppercase tracking-wider block mb-1.5 ${textSecondary}`}>
               Display Name
             </label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-neutral-500">
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-neutral-500">
                 <User size={16} />
               </div>
               <input
@@ -163,14 +181,14 @@ export const SettingsView: React.FC<Props> = ({
                 onChange={(e) => setUserNameInput(e.target.value)}
                 onBlur={handleSaveBudget}
                 placeholder="e.g. Saran"
-                className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-[#181818] border border-white/[0.08] text-white text-sm focus:outline-none focus:border-amber-400/50"
+                className={`w-full pl-10 pr-3.5 py-2.5 rounded-2xl border text-sm font-medium focus:outline-none ${inputBg}`}
               />
             </div>
           </div>
 
           <div>
-            <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block mb-1.5">
-              Monthly Spending Budget ({settings.currencySymbol})
+            <label className={`text-[10px] font-bold uppercase tracking-wider block mb-1.5 ${textSecondary}`}>
+              Monthly Budget ({settings.currencySymbol})
             </label>
             <div className="flex items-center gap-2">
               <input
@@ -178,35 +196,103 @@ export const SettingsView: React.FC<Props> = ({
                 value={budgetInput}
                 onChange={(e) => setBudgetInput(e.target.value)}
                 onBlur={handleSaveBudget}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#181818] border border-white/[0.08] text-white text-sm tabular-nums focus:outline-none focus:border-amber-400/50"
+                className={`w-full px-4 py-2.5 rounded-2xl border text-sm font-bold tabular-nums focus:outline-none ${inputBg}`}
               />
               <button
                 onClick={handleSaveBudget}
-                className="px-4 py-2.5 rounded-xl text-black font-bold text-xs shrink-0 cursor-pointer shadow-sm hover:brightness-110"
+                className="px-4 py-2.5 rounded-2xl text-black font-extrabold text-xs shrink-0 cursor-pointer shadow-md transition-transform hover:scale-105"
                 style={{ backgroundColor: settings.accentColor }}
               >
-                Apply
+                Save
               </button>
             </div>
           </div>
         </div>
-      </div>
+      </motion.div>
 
-      {/* Section 2: Currency & Appearance */}
-      <div className="rounded-3xl p-6 bg-[#141414] border border-white/[0.07] space-y-5">
+      {/* Section 2: Theme, Currency & Appearance */}
+      <motion.div 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.05 }}
+        className={`rounded-[28px] p-6 ${cardClass} space-y-5`}
+      >
         <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-xl bg-amber-500/10 text-amber-400">
-            <Palette size={18} />
+          <div className={`w-10 h-10 rounded-2xl border flex items-center justify-center ${iconBadgeBg}`} style={{ color: settings.accentColor }}>
+            <Palette size={18} strokeWidth={2.4} />
           </div>
-          <h3 className="text-base font-semibold text-white">Currency & Color Scheme</h3>
+          <div>
+            <h3 className={`text-base font-bold ${textPrimary}`}>Theme & Aesthetics</h3>
+            <p className={`text-xs ${textSecondary}`}>Select visual modes and primary accent color</p>
+          </div>
+        </div>
+
+        {/* Light / Dark Mode Toggle */}
+        <div>
+          <label className={`text-[10px] font-bold uppercase tracking-wider block mb-2 ${textSecondary}`}>
+            Appearance Mode
+          </label>
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              onClick={() => onUpdateSettings({ theme: 'dark' })}
+              className={`p-3 rounded-2xl border flex items-center justify-center gap-2 font-bold text-xs transition-all cursor-pointer ${
+                settings.theme !== 'light'
+                  ? 'bg-white/10 border-white/25 text-white shadow-md'
+                  : 'bg-black/[0.04] border-black/[0.06] text-neutral-500'
+              }`}
+            >
+              <Moon size={16} />
+              <span>Dark Glass</span>
+            </button>
+            <button
+              onClick={() => onUpdateSettings({ theme: 'light' })}
+              className={`p-3 rounded-2xl border flex items-center justify-center gap-2 font-bold text-xs transition-all cursor-pointer ${
+                settings.theme === 'light'
+                  ? 'bg-amber-400 text-black border-amber-400 shadow-md'
+                  : 'bg-white/[0.04] border-white/10 text-neutral-400'
+              }`}
+            >
+              <Sun size={16} />
+              <span>Light Frosted</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Accent Color Selection */}
+        <div>
+          <label className={`text-[10px] font-bold uppercase tracking-wider block mb-2 ${textSecondary}`}>
+            Accent Glow Color
+          </label>
+          <div className="flex flex-wrap gap-2.5">
+            {ACCENT_COLORS.map(c => {
+              const isSelected = settings.accentColor === c.hex;
+              return (
+                <button
+                  key={c.hex}
+                  onClick={() => onUpdateSettings({ accentColor: c.hex })}
+                  className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl border transition-all cursor-pointer ${
+                    isSelected
+                      ? isLight ? 'bg-black/10 border-black/30 font-bold' : 'bg-white/15 border-white/40 text-white font-bold'
+                      : isLight ? 'bg-black/[0.03] border-black/[0.06] text-neutral-600' : 'bg-white/[0.04] border-white/[0.06] text-neutral-400'
+                  }`}
+                >
+                  <span 
+                    className="w-4 h-4 rounded-full shrink-0 shadow-sm"
+                    style={{ backgroundColor: c.hex }}
+                  />
+                  <span className="text-xs">{c.name}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Currency selection */}
         <div>
-          <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block mb-2">
+          <label className={`text-[10px] font-bold uppercase tracking-wider block mb-2 ${textSecondary}`}>
             Base Currency
           </label>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {CURRENCIES.map(curr => {
               const isSelected = settings.currency === curr.code;
               return (
@@ -215,92 +301,76 @@ export const SettingsView: React.FC<Props> = ({
                   onClick={() => onUpdateSettings({ currency: curr.code, currencySymbol: curr.symbol })}
                   className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
                     isSelected
-                      ? 'bg-amber-400/10 border-amber-400 text-white'
-                      : 'bg-[#181818] border-white/[0.06] text-neutral-400 hover:text-white hover:border-white/20'
-                  }`}
-                >
-                  <span className="text-lg font-bold text-amber-400 block tabular-nums">{curr.symbol}</span>
-                  <span className="text-xs font-bold block mt-0.5">{curr.code}</span>
-                  <span className="text-[10px] text-neutral-500 block truncate">{curr.name}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Accent Color Selection */}
-        <div>
-          <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block mb-2">
-            Theme Accent
-          </label>
-          <div className="flex flex-wrap gap-3">
-            {ACCENT_COLORS.map(c => {
-              const isSelected = settings.accentColor === c.hex;
-              return (
-                <button
-                  key={c.hex}
-                  onClick={() => onUpdateSettings({ accentColor: c.hex })}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-2xl border transition-all cursor-pointer ${
-                    isSelected
-                      ? 'bg-white/10 border-white/40 text-white'
-                      : 'bg-[#181818] border-white/[0.06] text-neutral-400 hover:text-white'
+                      ? 'bg-amber-400/15 border-amber-400 font-bold'
+                      : isLight ? 'bg-black/[0.03] border-black/[0.06] text-neutral-600' : 'bg-white/[0.04] border-white/[0.06] text-neutral-400 hover:text-white'
                   }`}
                 >
                   <span 
-                    className="w-4 h-4 rounded-full shrink-0 shadow-sm"
-                    style={{ backgroundColor: c.hex }}
-                  />
-                  <span className="text-xs font-medium">{c.name}</span>
+                    className="text-lg font-black block tabular-nums"
+                    style={{ color: settings.accentColor }}
+                  >
+                    {curr.symbol}
+                  </span>
+                  <span className={`text-xs font-bold block mt-0.5 ${textPrimary}`}>{curr.code}</span>
+                  <span className={`text-[10px] block truncate ${textSecondary}`}>{curr.name}</span>
                 </button>
               );
             })}
           </div>
         </div>
-      </div>
+
+      </motion.div>
 
       {/* Section 3: Categories Management */}
-      <div className="rounded-3xl p-6 bg-[#141414] border border-white/[0.07] space-y-4">
+      <motion.div 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1 }}
+        className={`rounded-[28px] p-6 ${cardClass} space-y-4`}
+      >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-amber-500/10 text-amber-400">
-              <Grid size={18} />
+            <div className={`w-10 h-10 rounded-2xl border flex items-center justify-center ${iconBadgeBg}`} style={{ color: settings.accentColor }}>
+              <Grid size={18} strokeWidth={2.4} />
             </div>
             <div>
-              <h3 className="text-base font-semibold text-white">Manage Categories</h3>
-              <p className="text-xs text-neutral-400">Custom labels and icons for organizing spend</p>
+              <h3 className={`text-base font-bold ${textPrimary}`}>Categories</h3>
+              <p className={`text-xs ${textSecondary}`}>Custom organizing labels and tags</p>
             </div>
           </div>
 
           <button
             onClick={() => setShowCatModal(true)}
-            className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-semibold border border-white/5 cursor-pointer transition-colors"
+            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-xs font-bold cursor-pointer transition-all hover:scale-105 ${iconBadgeBg}`}
           >
             <Plus size={14} />
-            <span>Add Category</span>
+            <span>Add</span>
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
           {categories.map((cat) => (
             <div
               key={cat.id}
-              className="p-3 rounded-2xl bg-[#181818] border border-white/[0.06] flex items-center justify-between"
+              className={`p-3 rounded-2xl border flex items-center justify-between ${
+                isLight ? 'bg-black/[0.03] border-black/[0.06]' : 'bg-white/[0.04] border-white/[0.06]'
+              }`}
             >
               <div className="flex items-center gap-3">
                 <div 
-                  className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                  className="w-10 h-10 rounded-2xl border flex items-center justify-center shrink-0 shadow-sm"
                   style={{ 
                     backgroundColor: `${cat.color}18`,
+                    borderColor: `${cat.color}30`,
                     color: cat.color
                   }}
                 >
-                  <CategoryIcon iconName={cat.icon} size={16} />
+                  <CategoryIcon iconName={cat.icon} size={17} />
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-white">{cat.name}</p>
-                  <p className="text-[11px] text-neutral-400">
-                    {cat.isSystem ? 'System Category' : 'Custom Category'}
-                    {cat.budgetLimit && ` • Limit: ${settings.currencySymbol}${cat.budgetLimit.toLocaleString('en-IN')}`}
+                  <p className={`text-xs font-bold ${textPrimary}`}>{cat.name}</p>
+                  <p className={`text-[11px] ${textSecondary}`}>
+                    {cat.isSystem ? 'System Category' : 'Custom'}
                   </p>
                 </div>
               </div>
@@ -317,66 +387,75 @@ export const SettingsView: React.FC<Props> = ({
             </div>
           ))}
         </div>
-      </div>
+      </motion.div>
 
       {/* Section 4: Data Management & Backup */}
-      <div className="rounded-3xl p-6 bg-[#141414] border border-white/[0.07] space-y-4">
+      <motion.div 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.15 }}
+        className={`rounded-[28px] p-6 ${cardClass} space-y-4`}
+      >
         <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-xl bg-amber-500/10 text-amber-400">
-            <ShieldCheck size={18} />
+          <div className={`w-10 h-10 rounded-2xl border flex items-center justify-center ${iconBadgeBg}`} style={{ color: settings.accentColor }}>
+            <ShieldCheck size={18} strokeWidth={2.4} />
           </div>
           <div>
-            <h3 className="text-base font-semibold text-white">Data Management & Backup</h3>
-            <p className="text-xs text-neutral-400">Export, import, or reset local offline storage</p>
+            <h3 className={`text-base font-bold ${textPrimary}`}>Data & Storage</h3>
+            <p className={`text-xs ${textSecondary}`}>Backup, restore, and offline reset</p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-          
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
           <button
             onClick={onExportCSV}
-            className="p-3.5 rounded-2xl bg-[#181818] border border-white/[0.06] hover:border-white/20 text-left space-y-1 group cursor-pointer transition-colors"
+            className={`p-3.5 rounded-2xl border text-left space-y-1 group cursor-pointer transition-all hover:scale-105 ${
+              isLight ? 'bg-black/[0.03] border-black/[0.06]' : 'bg-white/[0.04] border-white/[0.06]'
+            }`}
           >
-            <div className="flex items-center justify-between text-neutral-300 group-hover:text-amber-400">
-              <span className="text-xs font-bold">Export to CSV</span>
-              <Download size={16} />
+            <div className="flex items-center justify-between">
+              <span className={`text-xs font-bold ${textPrimary}`}>Export CSV</span>
+              <Download size={16} className={textSecondary} />
             </div>
-            <p className="text-[11px] text-neutral-500">Download formatted spreadsheet log</p>
+            <p className={`text-[11px] ${textSecondary}`}>Download spreadsheets</p>
           </button>
 
           <button
             onClick={onExportJSON}
-            className="p-3.5 rounded-2xl bg-[#181818] border border-white/[0.06] hover:border-white/20 text-left space-y-1 group cursor-pointer transition-colors"
+            className={`p-3.5 rounded-2xl border text-left space-y-1 group cursor-pointer transition-all hover:scale-105 ${
+              isLight ? 'bg-black/[0.03] border-black/[0.06]' : 'bg-white/[0.04] border-white/[0.06]'
+            }`}
           >
-            <div className="flex items-center justify-between text-neutral-300 group-hover:text-amber-400">
-              <span className="text-xs font-bold">Backup JSON</span>
-              <Download size={16} />
+            <div className="flex items-center justify-between">
+              <span className={`text-xs font-bold ${textPrimary}`}>Backup JSON</span>
+              <Download size={16} className={textSecondary} />
             </div>
-            <p className="text-[11px] text-neutral-500">Full schema and transaction snapshot</p>
+            <p className={`text-[11px] ${textSecondary}`}>Full data snapshot</p>
           </button>
 
-          <label className="p-3.5 rounded-2xl bg-[#181818] border border-white/[0.06] hover:border-white/20 text-left space-y-1 group cursor-pointer transition-colors block">
-            <div className="flex items-center justify-between text-neutral-300 group-hover:text-amber-400">
-              <span className="text-xs font-bold">Restore Backup</span>
-              <Upload size={16} />
+          <label className={`p-3.5 rounded-2xl border text-left space-y-1 group cursor-pointer transition-all hover:scale-105 block ${
+            isLight ? 'bg-black/[0.03] border-black/[0.06]' : 'bg-white/[0.04] border-white/[0.06]'
+          }`}>
+            <div className="flex items-center justify-between">
+              <span className={`text-xs font-bold ${textPrimary}`}>Restore JSON</span>
+              <Upload size={16} className={textSecondary} />
             </div>
-            <p className="text-[11px] text-neutral-500">Upload and restore JSON file</p>
+            <p className={`text-[11px] ${textSecondary}`}>Import local backup</p>
             <input type="file" accept=".json" onChange={handleFileImport} className="hidden" />
           </label>
-
         </div>
 
-        <div className="pt-3 border-t border-white/[0.04]">
+        <div className={`pt-3 border-t ${isLight ? 'border-black/5' : 'border-white/5'}`}>
           {showResetConfirm ? (
-            <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <span className="text-xs text-rose-300 font-medium">
-                Are you sure? This will wipe all recorded transactions and reset categories.
+                Wipe all recorded transactions and reset categories?
               </span>
               <div className="flex items-center gap-2 self-end sm:self-auto">
                 <button
                   type="button"
                   onClick={() => setShowResetConfirm(false)}
-                  className="px-3 py-1.5 rounded-xl bg-neutral-800 text-neutral-300 text-xs font-semibold hover:bg-neutral-700 transition-colors cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-xl bg-neutral-800 text-neutral-300 text-xs font-semibold hover:bg-neutral-700 cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -386,19 +465,19 @@ export const SettingsView: React.FC<Props> = ({
                     setShowResetConfirm(false);
                     onResetData();
                   }}
-                  className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-md transition-colors cursor-pointer"
+                  className="px-4 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-md cursor-pointer"
                 >
-                  Yes, Wipe All Data
+                  Confirm Reset
                 </button>
               </div>
             </div>
           ) : (
             <div className="flex items-center justify-between">
-              <span className="text-xs text-neutral-400">Wipe all app data and reset to fresh state:</span>
+              <span className={`text-xs ${textSecondary}`}>Reset app storage:</span>
               <button
                 type="button"
                 onClick={() => setShowResetConfirm(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-semibold border border-rose-500/20 transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold border border-rose-500/20 transition-all cursor-pointer"
               >
                 <RefreshCw size={13} />
                 <span>Clear All Data</span>
@@ -406,20 +485,20 @@ export const SettingsView: React.FC<Props> = ({
             </div>
           )}
         </div>
-      </div>
+      </motion.div>
 
       {/* Custom Category Modal */}
       <AnimatePresence>
         {showCatModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              className="w-full max-w-md bg-[#161616] border border-white/[0.1] rounded-3xl p-6 shadow-2xl space-y-4"
+              className={`w-full max-w-md ${isLight ? 'glass-surface-light-elevated text-black' : 'glass-surface-elevated text-white'} rounded-[28px] p-6 shadow-2xl space-y-4`}
             >
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-white">Create Custom Category</h3>
+                <h3 className="text-base font-bold">Create Custom Category</h3>
                 <button
                   onClick={() => setShowCatModal(false)}
                   className="p-1 rounded-full text-neutral-400 hover:text-white cursor-pointer"
@@ -430,7 +509,7 @@ export const SettingsView: React.FC<Props> = ({
 
               <form onSubmit={handleCreateCategory} className="space-y-4">
                 <div>
-                  <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block mb-1">
+                  <label className={`text-[10px] font-bold uppercase tracking-wider block mb-1 ${textSecondary}`}>
                     Category Name
                   </label>
                   <input
@@ -439,15 +518,15 @@ export const SettingsView: React.FC<Props> = ({
                     placeholder="e.g. Pet Care, Books, Investments"
                     value={catName}
                     onChange={(e) => setCatName(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-white/[0.08] text-white text-sm focus:outline-none focus:border-amber-400/50"
+                    className={`w-full px-4 py-2.5 rounded-2xl border text-sm font-medium focus:outline-none ${inputBg}`}
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block mb-1.5">
+                  <label className={`text-[10px] font-bold uppercase tracking-wider block mb-1.5 ${textSecondary}`}>
                     Select Icon
                   </label>
-                  <div className="flex flex-wrap gap-2 max-h-36 overflow-y-auto p-2 rounded-xl bg-[#111] border border-white/[0.06]">
+                  <div className={`flex flex-wrap gap-2 max-h-36 overflow-y-auto p-2 rounded-2xl border ${isLight ? 'bg-black/5 border-black/5' : 'bg-white/5 border-white/5'}`}>
                     {AVAILABLE_ICONS.map(ic => {
                       const isSelected = catIcon === ic;
                       return (
@@ -457,8 +536,8 @@ export const SettingsView: React.FC<Props> = ({
                           onClick={() => setCatIcon(ic)}
                           className={`p-2.5 rounded-xl border transition-all cursor-pointer ${
                             isSelected
-                              ? 'bg-amber-400 text-black border-amber-400'
-                              : 'bg-neutral-800 text-neutral-300 border-white/5 hover:border-white/20'
+                              ? 'bg-amber-400 text-black border-amber-400 shadow-md'
+                              : isLight ? 'bg-white text-neutral-700 border-black/5' : 'bg-neutral-800 text-neutral-300 border-white/5 hover:border-white/20'
                           }`}
                         >
                           <CategoryIcon iconName={ic} size={18} />
@@ -469,8 +548,8 @@ export const SettingsView: React.FC<Props> = ({
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block mb-1.5">
-                    Select Color Tag
+                  <label className={`text-[10px] font-bold uppercase tracking-wider block mb-1.5 ${textSecondary}`}>
+                    Select Color
                   </label>
                   <div className="flex items-center gap-3">
                     {['#FFC107', '#F0A83A', '#D94B4B', '#9C27B0', '#E91E63', '#4CAF50', '#00BCD4', '#6366F1'].map(color => (
@@ -479,7 +558,7 @@ export const SettingsView: React.FC<Props> = ({
                         type="button"
                         onClick={() => setCatColor(color)}
                         className={`w-7 h-7 rounded-full transition-transform cursor-pointer ${
-                          catColor === color ? 'scale-125 ring-2 ring-white ring-offset-2 ring-offset-black' : 'hover:scale-110'
+                          catColor === color ? 'scale-125 ring-2 ring-white shadow-lg' : 'hover:scale-110'
                         }`}
                         style={{ backgroundColor: color }}
                       />
@@ -491,13 +570,13 @@ export const SettingsView: React.FC<Props> = ({
                   <button
                     type="button"
                     onClick={() => setShowCatModal(false)}
-                    className="px-4 py-2.5 rounded-xl text-neutral-400 hover:text-white text-xs font-semibold transition-colors cursor-pointer"
+                    className={`px-4 py-2.5 rounded-full text-xs font-bold cursor-pointer ${textSecondary}`}
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2.5 rounded-xl text-black text-xs font-bold shadow-md hover:brightness-110 transition-all cursor-pointer"
+                    className="px-5 py-2.5 rounded-full text-black text-xs font-bold shadow-md transition-all hover:scale-105 cursor-pointer"
                     style={{ backgroundColor: settings.accentColor }}
                   >
                     Create Category
