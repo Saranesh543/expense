@@ -22,6 +22,10 @@
     "src/types.ts",
     "src/vite-env.d.ts",
     "src/lib/storage.ts",
-    "src/components/*.tsx"
+    "src/lib/budgetGuardian.ts",
+    "src/lib/googleAuth.ts",
+    "src/lib/googleSheets.ts",
+    "src/components/*.tsx",
+    "server.ts"
   ]
 }

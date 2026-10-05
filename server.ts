@@ -59,6 +59,7 @@ app.post('/api/gemini/chat', async (req: Request, res: Response) => {
         break;
       case 'frugal_analyst':
         personaInstruction = 'You are a pragmatic, data-driven Expense Optimization Specialist. Focus on identifying wasteful subscriptions, utility cutbacks, bulk saving tactics, and high-impact cost reductions.';
+        break;
       case 'wealth_planner':
         personaInstruction = 'You are a forward-looking Wealth & Savings Strategist. Provide guidance on emergency funds, 50/30/20 budget distributions, compounding savings growth, and financial goal pacing.';
         break;

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Category, Expense, RecurringExpense, AppSettings, TabType, ToastItem } from './types';
+import { Category, Expense, RecurringExpense, AppSettings, TabType, ToastItem, GoogleSheetsConfig } from './types';
 import { Storage } from './lib/storage';
 import { HomeDashboard } from './components/HomeDashboard';
 import { ExpensesList } from './components/ExpensesList';
@@ -7,10 +7,13 @@ import { ReportsView } from './components/ReportsView';
 import { RecurringView } from './components/RecurringView';
 import { SettingsView } from './components/SettingsView';
 import { GeminiChatView } from './components/GeminiChatView';
+import { GoogleSheetsView } from './components/GoogleSheetsView';
 import { QuickAddModal } from './components/QuickAddModal';
 import { ExpenseDetailsModal } from './components/ExpenseDetailsModal';
 import { BudgetGuardianModal } from './components/BudgetGuardianModal';
 import { analyzeBudgetGuardian, evaluateGuardianNotification } from './lib/budgetGuardian';
+import { getAccessToken } from './lib/googleAuth';
+import { appendExpenseToSpreadsheet } from './lib/googleSheets';
 import { 
   Home, 
   ListOrdered, 
@@ -25,7 +28,8 @@ import {
   ShieldAlert,
   ShieldCheck,
   AlertTriangle,
-  X
+  X,
+  FileSpreadsheet
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -37,6 +41,7 @@ export function App() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [recurring, setRecurring] = useState<RecurringExpense[]>([]);
   const [settings, setSettings] = useState<AppSettings>(Storage.getSettings());
+  const [sheetsConfig, setSheetsConfig] = useState<GoogleSheetsConfig>(Storage.getGoogleSheetsConfig());
 
   // Modals state
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -67,6 +72,7 @@ export function App() {
     setCategories(Storage.getCategories());
     setRecurring(Storage.getRecurring());
     setSettings(Storage.getSettings());
+    setSheetsConfig(Storage.getGoogleSheetsConfig());
   }, []);
 
   // Guardian analysis computation
@@ -91,6 +97,25 @@ export function App() {
     }
   }, [expenses.length, settings.monthlyBudget]);
 
+  // Google Sheets Handlers
+  const handleUpdateSheetsConfig = (newCfg: Partial<GoogleSheetsConfig>) => {
+    const updated = Storage.saveGoogleSheetsConfig(newCfg);
+    setSheetsConfig(updated);
+  };
+
+  const handleImportExpenses = (newExpenses: Expense[], merge: boolean = true) => {
+    let updated: Expense[];
+    if (merge) {
+      const existingIds = new Set(expenses.map(e => e.id));
+      const filteredNew = newExpenses.filter(e => !existingIds.has(e.id));
+      updated = [...filteredNew, ...expenses];
+    } else {
+      updated = newExpenses;
+    }
+    setExpenses(updated);
+    Storage.saveExpenses(updated);
+  };
+
   // CRUD Handlers
   const handleSaveExpense = (newExpData: Omit<Expense, 'id' | 'createdAt'>) => {
     const newExpense: Expense = {
@@ -102,6 +127,23 @@ export function App() {
     const updated = [newExpense, ...expenses];
     setExpenses(updated);
     Storage.saveExpenses(updated);
+
+    // Auto-sync to Google Sheets in background if enabled
+    if (sheetsConfig.autoSync && sheetsConfig.spreadsheetId) {
+      getAccessToken().then(token => {
+        if (token) {
+          const catName = categories.find(c => c.id === newExpense.categoryId)?.name || 'Other';
+          appendExpenseToSpreadsheet(
+            token,
+            sheetsConfig.spreadsheetId!,
+            sheetsConfig.sheetName || 'Expenses',
+            newExpense,
+            catName,
+            settings.currencySymbol
+          ).catch(err => console.warn('Google Sheets auto-sync non-fatal:', err));
+        }
+      });
+    }
 
     // Evaluate Budget Guardian
     const newAnalysis = analyzeBudgetGuardian(updated, categories, settings);
@@ -284,12 +326,13 @@ export function App() {
   const isLight = settings.theme === 'light';
 
   const navTabs = [
-    { id: 'home', label: 'Home', icon: Home },
-    { id: 'expenses', label: 'Transactions', icon: ListOrdered },
-    { id: 'reports', label: 'Analytics', icon: PieChart },
-    { id: 'recurring', label: 'Recurring', icon: Repeat },
-    { id: 'advisor', label: 'Gemini AI', icon: Sparkles },
-    { id: 'settings', label: 'Settings', icon: SettingsIcon },
+    { id: 'home', label: 'Home', shortLabel: 'Home', icon: Home },
+    { id: 'expenses', label: 'Transactions', shortLabel: 'Expenses', icon: ListOrdered },
+    { id: 'reports', label: 'Analytics', shortLabel: 'Analytics', icon: PieChart },
+    { id: 'recurring', label: 'Recurring', shortLabel: 'Recurring', icon: Repeat },
+    { id: 'advisor', label: 'Gemini AI', shortLabel: 'Gemini', icon: Sparkles },
+    { id: 'sheets', label: 'Google Sheets', shortLabel: 'Sheets', icon: FileSpreadsheet },
+    { id: 'settings', label: 'Settings', shortLabel: 'Settings', icon: SettingsIcon },
   ];
 
   return (
@@ -364,14 +407,39 @@ export function App() {
           })}
         </nav>
 
-        {/* Status Indicator capsule matching reference design */}
+        {/* Right Action Area in Top Header */}
         <div className="flex items-center gap-2">
+          {/* Dedicated Quick Settings Button on Mobile View (Canonical Top-Right Position) */}
+          <button
+            id="mobile-header-settings-btn"
+            onClick={() => setActiveTab('settings')}
+            className={`md:hidden flex items-center justify-center w-9 h-9 rounded-2xl border transition-all cursor-pointer ${
+              activeTab === 'settings'
+                ? isLight 
+                  ? 'bg-black text-white border-black shadow-sm' 
+                  : 'bg-white text-black border-white shadow-sm'
+                : isLight
+                  ? 'bg-black/[0.04] border-black/[0.08] text-neutral-700 hover:bg-black/[0.08]'
+                  : 'bg-white/[0.06] border-white/10 text-neutral-300 hover:bg-white/[0.12]'
+            }`}
+            style={{
+              color: activeTab === 'settings' ? '#000000' : undefined,
+              backgroundColor: activeTab === 'settings' ? settings.accentColor : undefined,
+              borderColor: activeTab === 'settings' ? settings.accentColor : undefined,
+            }}
+            title="Settings"
+            aria-label="Settings"
+          >
+            <SettingsIcon size={18} strokeWidth={activeTab === 'settings' ? 2.5 : 2} />
+          </button>
+
+          {/* Status Indicator capsule matching reference design */}
           <div 
-            className={`flex items-center gap-2 px-3 py-1 rounded-full border text-[11px] font-semibold ${
+            className={`flex items-center gap-2 px-2.5 sm:px-3 py-1 rounded-full border text-[11px] font-semibold ${
               isLight ? 'bg-black/[0.04] border-black/[0.08] text-neutral-600' : 'bg-white/[0.05] border-white/10 text-neutral-300'
             }`}
           >
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
             <span className="hidden sm:inline">Active</span>
           </div>
         </div>
@@ -398,6 +466,7 @@ export function App() {
                 onNavigateToReports={() => setActiveTab('reports')}
                 onNavigateToSettings={() => setActiveTab('settings')}
                 onNavigateToAdvisor={() => setActiveTab('advisor')}
+                onNavigateToSheets={() => setActiveTab('sheets')}
                 onOpenGuardian={() => setIsGuardianModalOpen(true)}
               />
             </motion.div>
@@ -474,6 +543,26 @@ export function App() {
             </motion.div>
           )}
 
+          {activeTab === 'sheets' && (
+            <motion.div
+              key="sheets"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.25 }}
+            >
+              <GoogleSheetsView
+                expenses={expenses}
+                categories={categories}
+                settings={settings}
+                sheetsConfig={sheetsConfig}
+                onUpdateSheetsConfig={handleUpdateSheetsConfig}
+                onImportExpenses={handleImportExpenses}
+                showToast={showToast}
+              />
+            </motion.div>
+          )}
+
           {activeTab === 'settings' && (
             <motion.div
               key="settings"
@@ -492,6 +581,8 @@ export function App() {
                 onExportJSON={handleExportJSON}
                 onImportJSON={handleImportJSON}
                 onResetData={handleResetData}
+                onNavigateToSheets={() => setActiveTab('sheets')}
+                onBack={() => setActiveTab('home')}
               />
             </motion.div>
           )}
@@ -499,7 +590,9 @@ export function App() {
       </main>
 
       {/* Floating Action Button (+) with luminous ambient glow, elevated above dock, and hover tooltip */}
-      <div className="fixed bottom-22 sm:bottom-24 right-5 sm:right-8 z-40 flex items-center group pointer-events-none">
+      <div className={`fixed bottom-24 sm:bottom-28 right-4 sm:right-8 z-40 flex items-center group pointer-events-none transition-all duration-300 ${
+        activeTab === 'settings' ? 'scale-90 opacity-70 hover:opacity-100' : 'opacity-100'
+      }`}>
         {/* Subtle tooltip / floating label on hover or focus */}
         <div
           id="global-floating-add-tooltip"
@@ -526,22 +619,23 @@ export function App() {
           aria-describedby="global-floating-add-tooltip"
           aria-label="Add Expense"
           onClick={() => setIsAddModalOpen(true)}
-          className="pointer-events-auto w-14 h-14 rounded-full text-black flex items-center justify-center shadow-2xl transition-all duration-300 hover:scale-110 active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+          className="pointer-events-auto w-13 h-13 sm:w-14 sm:h-14 rounded-full text-black flex items-center justify-center shadow-2xl transition-all duration-300 hover:scale-110 active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
           style={{ 
             backgroundColor: settings.accentColor,
-            boxShadow: `0 12px 28px -4px ${settings.accentColor}70, 0 4px 12px -2px ${settings.accentColor}50`
+            boxShadow: `0 10px 24px -4px ${settings.accentColor}70, 0 4px 10px -2px ${settings.accentColor}50`
           }}
           title="Add Expense"
         >
-          <Plus size={28} strokeWidth={2.8} />
+          <Plus size={26} strokeWidth={2.8} />
         </button>
       </div>
 
       {/* Floating Glass Dock Navigation for Mobile/Tablet */}
-      <div className="fixed bottom-4 left-4 right-4 z-30 max-w-lg mx-auto pointer-events-auto">
-        <div 
-          className={`w-full rounded-full px-2.5 py-2 flex items-center justify-around shadow-2xl ${
-            isLight ? 'glass-dock-light' : 'glass-dock-dark'
+      <div className="fixed bottom-3 sm:bottom-4 left-2 sm:left-4 right-2 sm:right-4 z-30 max-w-xl mx-auto pointer-events-auto">
+        <nav 
+          aria-label="Mobile Navigation"
+          className={`w-full rounded-[24px] sm:rounded-full px-1.5 sm:px-3 py-1.5 sm:py-2 flex items-center justify-between sm:justify-around overflow-x-auto no-scrollbar shadow-2xl backdrop-blur-2xl border ${
+            isLight ? 'bg-white/90 border-black/10 shadow-black/10' : 'bg-[#12151D]/90 border-white/10 shadow-black/40'
           }`}
         >
           {navTabs.map(tab => {
@@ -550,20 +644,28 @@ export function App() {
             return (
               <button
                 key={tab.id}
+                id={`dock-tab-${tab.id}`}
                 onClick={() => setActiveTab(tab.id as TabType)}
-                className={`flex flex-col items-center justify-center py-1.5 px-3 rounded-full transition-all duration-200 cursor-pointer ${
-                  isActive ? 'scale-105 font-bold' : 'opacity-65 hover:opacity-100'
+                className={`flex-1 min-w-[44px] sm:min-w-[54px] flex flex-col items-center justify-center py-1 sm:py-1.5 px-1 sm:px-2 rounded-2xl sm:rounded-full transition-all duration-200 cursor-pointer shrink-0 select-none ${
+                  isActive 
+                    ? isLight
+                      ? 'bg-black/5 font-extrabold shadow-sm'
+                      : 'bg-white/10 font-extrabold shadow-sm'
+                    : 'opacity-65 hover:opacity-100 hover:bg-white/5'
                 }`}
                 style={{
                   color: isActive ? settings.accentColor : undefined
                 }}
               >
-                <Icon size={20} strokeWidth={isActive ? 2.5 : 1.8} />
-                <span className="text-[10px] tracking-tight mt-0.5">{tab.label}</span>
+                <Icon size={18} strokeWidth={isActive ? 2.5 : 1.8} className="transition-transform group-hover:scale-110" />
+                <span className="text-[10px] tracking-tight mt-0.5 leading-none font-medium truncate max-w-[52px] sm:max-w-none">
+                  <span className="sm:hidden">{tab.shortLabel}</span>
+                  <span className="hidden sm:inline">{tab.label}</span>
+                </span>
               </button>
             );
           })}
-        </div>
+        </nav>
       </div>
 
       {/* Quick Add Modal */}

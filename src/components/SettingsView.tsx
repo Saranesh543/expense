@@ -17,7 +17,10 @@ import {
   User, 
   ShieldCheck,
   Sun,
-  Moon
+  Moon,
+  FileSpreadsheet,
+  ExternalLink,
+  ArrowLeft
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -31,6 +34,8 @@ interface Props {
   onExportJSON: () => void;
   onImportJSON: (jsonStr: string) => void;
   onResetData: () => void;
+  onNavigateToSheets?: () => void;
+  onBack?: () => void;
 }
 
 const ACCENT_COLORS = [
@@ -62,6 +67,8 @@ export const SettingsView: React.FC<Props> = ({
   onExportJSON,
   onImportJSON,
   onResetData,
+  onNavigateToSheets,
+  onBack,
 }) => {
   const isLight = settings.theme === 'light';
   const cardClass = isLight ? 'glass-surface-light' : 'glass-surface';
@@ -129,21 +136,37 @@ export const SettingsView: React.FC<Props> = ({
   };
 
   return (
-    <div className="w-full max-w-xl mx-auto px-4 sm:px-6 py-5 pb-28 space-y-5">
+    <div className="w-full max-w-5xl mx-auto px-4 sm:px-8 py-5 sm:py-6 pb-36 space-y-6">
       
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className={`text-2xl sm:text-3xl font-extrabold tracking-tight ${textPrimary}`}>
-            Settings
-          </h1>
-          <p className={`text-xs mt-1 font-medium ${textSecondary}`}>
-            Personalize your workspace & appearance
-          </p>
+      {/* Header with back navigation for mobile & desktop */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          {onBack && (
+            <button
+              onClick={onBack}
+              className={`p-2.5 rounded-2xl border transition-all cursor-pointer ${
+                isLight 
+                  ? 'bg-black/[0.04] border-black/[0.08] text-neutral-700 hover:bg-black/[0.08]' 
+                  : 'bg-white/[0.06] border-white/10 text-neutral-300 hover:bg-white/[0.12]'
+              }`}
+              title="Back to Dashboard"
+              aria-label="Back to Dashboard"
+            >
+              <ArrowLeft size={18} />
+            </button>
+          )}
+          <div>
+            <h1 className={`text-2xl sm:text-3xl font-extrabold tracking-tight ${textPrimary}`}>
+              Settings
+            </h1>
+            <p className={`text-xs mt-0.5 font-medium ${textSecondary}`}>
+              Personalize your workspace, budget & aesthetics
+            </p>
+          </div>
         </div>
 
         {savedToast && (
-          <div className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-bold border border-emerald-500/30">
+          <div className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-bold border border-emerald-500/30 shrink-0">
             <Check size={14} />
             <span>Saved</span>
           </div>
@@ -200,7 +223,7 @@ export const SettingsView: React.FC<Props> = ({
               />
               <button
                 onClick={handleSaveBudget}
-                className="px-4 py-2.5 rounded-2xl text-black font-extrabold text-xs shrink-0 cursor-pointer shadow-md transition-transform hover:scale-105"
+                className="px-4 py-2.5 rounded-2xl text-black font-extrabold text-xs shrink-0 cursor-pointer shadow-md transition-transform hover:scale-105 active:scale-95"
                 style={{ backgroundColor: settings.accentColor }}
               >
                 Save
@@ -405,6 +428,37 @@ export const SettingsView: React.FC<Props> = ({
             <p className={`text-xs ${textSecondary}`}>Backup, restore, and offline reset</p>
           </div>
         </div>
+
+        {onNavigateToSheets && (
+          <div className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+            isLight ? 'bg-emerald-500/5 border-emerald-500/20' : 'bg-emerald-500/10 border-emerald-500/25'
+          }`}>
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 rounded-xl bg-emerald-500/15 text-emerald-500 shrink-0">
+                <FileSpreadsheet size={20} />
+              </div>
+              <div>
+                <h4 className={`text-xs font-bold ${textPrimary} flex items-center gap-1.5`}>
+                  <span>Google Sheets Cloud Sync</span>
+                  <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/20 text-emerald-400">
+                    Live
+                  </span>
+                </h4>
+                <p className={`text-[11px] ${textSecondary}`}>
+                  Sync expenses to Google Drive spreadsheets, create new sheets, and auto-sync transactions
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onNavigateToSheets}
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 self-start sm:self-auto cursor-pointer transition-colors shadow-sm shrink-0"
+            >
+              <span>Manage Sheets</span>
+              <ExternalLink size={13} />
+            </button>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
           <button

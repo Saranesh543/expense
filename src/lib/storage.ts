@@ -1,10 +1,20 @@
-import { Category, Expense, RecurringExpense, AppSettings } from '../types';
+import { Category, Expense, RecurringExpense, AppSettings, GoogleSheetsConfig } from '../types';
 
 const STORAGE_KEYS = {
   EXPENSES: 'expense_tracker_expenses_v2',
   CATEGORIES: 'expense_tracker_categories_v2',
   RECURRING: 'expense_tracker_recurring_v2',
   SETTINGS: 'expense_tracker_settings_v2',
+  SHEETS: 'expense_tracker_sheets_v2',
+};
+
+export const DEFAULT_SHEETS_CONFIG: GoogleSheetsConfig = {
+  spreadsheetId: null,
+  spreadsheetTitle: '',
+  sheetName: 'Expenses',
+  spreadsheetUrl: '',
+  autoSync: false,
+  lastSyncedAt: null,
 };
 
 export const DEFAULT_CATEGORIES: Category[] = [
@@ -110,6 +120,30 @@ export const Storage = {
       localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
     } catch (e) {
       console.error('Failed to save settings', e);
+    }
+  },
+
+  getGoogleSheetsConfig(): GoogleSheetsConfig {
+    try {
+      const item = localStorage.getItem(STORAGE_KEYS.SHEETS);
+      if (!item) {
+        return DEFAULT_SHEETS_CONFIG;
+      }
+      return { ...DEFAULT_SHEETS_CONFIG, ...JSON.parse(item) };
+    } catch {
+      return DEFAULT_SHEETS_CONFIG;
+    }
+  },
+
+  saveGoogleSheetsConfig(config: Partial<GoogleSheetsConfig>) {
+    try {
+      const current = this.getGoogleSheetsConfig();
+      const updated = { ...current, ...config };
+      localStorage.setItem(STORAGE_KEYS.SHEETS, JSON.stringify(updated));
+      return updated;
+    } catch (e) {
+      console.error('Failed to save sheets config', e);
+      return DEFAULT_SHEETS_CONFIG;
     }
   },
 

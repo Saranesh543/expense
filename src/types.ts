@@ -46,7 +46,16 @@ export interface AppSettings {
   userName: string;
 }
 
-export type TabType = 'home' | 'expenses' | 'reports' | 'recurring' | 'advisor' | 'settings';
+export type TabType = 'home' | 'expenses' | 'reports' | 'recurring' | 'advisor' | 'sheets' | 'settings';
+
+export interface GoogleSheetsConfig {
+  spreadsheetId: string | null;
+  spreadsheetTitle: string;
+  sheetName: string;
+  spreadsheetUrl: string;
+  autoSync: boolean;
+  lastSyncedAt: string | null;
+}
 
 export interface ChatMessage {
   id: string;

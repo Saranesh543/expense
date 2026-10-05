@@ -13,7 +13,8 @@ import {
   Wallet,
   Receipt,
   ShieldAlert,
-  ShieldCheck
+  ShieldCheck,
+  FileSpreadsheet
 } from 'lucide-react';
 import { motion } from 'motion/react';
 
@@ -27,6 +28,7 @@ interface Props {
   onNavigateToReports: () => void;
   onNavigateToSettings: () => void;
   onNavigateToAdvisor?: () => void;
+  onNavigateToSheets?: () => void;
   onOpenGuardian?: () => void;
 }
 
@@ -40,6 +42,7 @@ export const HomeDashboard: React.FC<Props> = ({
   onNavigateToReports,
   onNavigateToSettings,
   onNavigateToAdvisor,
+  onNavigateToSheets,
   onOpenGuardian
 }) => {
   const isLight = settings.theme === 'light';
@@ -221,6 +224,22 @@ export const HomeDashboard: React.FC<Props> = ({
               >
                 <Sparkles size={16} style={{ color: settings.accentColor }} />
                 <span>Ask AI Advisor</span>
+              </button>
+            )}
+
+            {onNavigateToSheets && (
+              <button
+                id="hero-sheets-btn"
+                onClick={onNavigateToSheets}
+                className={`inline-flex items-center gap-2 px-4 py-3 rounded-full font-bold text-xs tracking-wide transition-all duration-200 hover:scale-[1.03] active:scale-[0.97] cursor-pointer border ${
+                  isLight 
+                    ? 'bg-white/80 hover:bg-white text-emerald-800 border-emerald-500/20 shadow-sm' 
+                    : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border-emerald-500/25 shadow-md'
+                }`}
+                title="Google Sheets Integration"
+              >
+                <FileSpreadsheet size={16} className="text-emerald-500" />
+                <span>Google Sheets</span>
               </button>
             )}
           </div>
