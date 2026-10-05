@@ -14,7 +14,9 @@ import {
   Receipt,
   ShieldAlert,
   ShieldCheck,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Settings as SettingsIcon,
+  Smartphone
 } from 'lucide-react';
 import { motion } from 'motion/react';
 
@@ -29,6 +31,7 @@ interface Props {
   onNavigateToSettings: () => void;
   onNavigateToAdvisor?: () => void;
   onNavigateToSheets?: () => void;
+  onNavigateToWidget?: () => void;
   onOpenGuardian?: () => void;
 }
 
@@ -43,6 +46,7 @@ export const HomeDashboard: React.FC<Props> = ({
   onNavigateToSettings,
   onNavigateToAdvisor,
   onNavigateToSheets,
+  onNavigateToWidget,
   onOpenGuardian
 }) => {
   const isLight = settings.theme === 'light';
@@ -61,7 +65,11 @@ export const HomeDashboard: React.FC<Props> = ({
     budgetProgress,
     remainingBudget,
     recentExpenses,
-    topCategoryThisMonth
+    topCategoryThisMonth,
+    effectiveDailyLimit,
+    dailyProgress,
+    dailyRemaining,
+    isCustomDailyLimit,
   } = useMemo(() => {
     const now = new Date();
     const currentMonth = now.getMonth();
@@ -128,16 +136,30 @@ export const HomeDashboard: React.FC<Props> = ({
       .sort((a, b) => new Date(b.transactionDate).getTime() - new Date(a.transactionDate).getTime())
       .slice(0, 5);
 
+    const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+    const dayOfMonth = now.getDate();
+    const daysRemaining = Math.max(1, daysInMonth - dayOfMonth + 1);
+    const safeAllowance = settings.monthlyBudget > 0 ? Math.max(0, remaining / daysRemaining) : 0;
+    const configuredDaily = settings.dailySpendingLimit || 0;
+    const dailyLimit = configuredDaily > 0 ? configuredDaily : safeAllowance;
+    const todayVal = totalTodayPaise / 100;
+    const dailyProg = dailyLimit > 0 ? (todayVal / dailyLimit) * 100 : 0;
+    const dailyRem = Math.max(0, dailyLimit - todayVal);
+
     return {
       monthlySpent: monthlySpentVal,
-      todaySpent: totalTodayPaise / 100,
+      todaySpent: todayVal,
       weeklyTrendData: dailyBuckets,
       budgetProgress: progress,
       remainingBudget: remaining,
       recentExpenses: sortedRecent,
-      topCategoryThisMonth: topCatObj ? { name: topCatObj.name, amount: topCatMax / 100 } : null
+      topCategoryThisMonth: topCatObj ? { name: topCatObj.name, amount: topCatMax / 100 } : null,
+      effectiveDailyLimit: dailyLimit,
+      dailyProgress: dailyProg,
+      dailyRemaining: dailyRem,
+      isCustomDailyLimit: configuredDaily > 0,
     };
-  }, [expenses, settings.monthlyBudget, categoryMap]);
+  }, [expenses, settings.monthlyBudget, settings.dailySpendingLimit, categoryMap]);
 
   // Max for 7-day chart scaling
   const maxDailyAmount = useMemo(() => {
@@ -240,6 +262,38 @@ export const HomeDashboard: React.FC<Props> = ({
               >
                 <FileSpreadsheet size={16} className="text-emerald-500" />
                 <span>Google Sheets</span>
+              </button>
+            )}
+
+            {onNavigateToSettings && (
+              <button
+                id="hero-settings-btn"
+                onClick={onNavigateToSettings}
+                className={`inline-flex items-center gap-2 px-4 py-3 rounded-full font-bold text-xs tracking-wide transition-all duration-200 hover:scale-[1.03] active:scale-[0.97] cursor-pointer border ${
+                  isLight 
+                    ? 'bg-white/80 hover:bg-white text-zinc-800 border-black/10 shadow-sm' 
+                    : 'bg-white/[0.06] hover:bg-white/[0.12] text-zinc-100 border-white/10 shadow-md'
+                }`}
+                title="Settings"
+              >
+                <SettingsIcon size={16} />
+                <span>Settings</span>
+              </button>
+            )}
+
+            {onNavigateToWidget && (
+              <button
+                id="hero-widget-btn"
+                onClick={onNavigateToWidget}
+                className={`inline-flex items-center gap-2 px-4 py-3 rounded-full font-bold text-xs tracking-wide transition-all duration-200 hover:scale-[1.03] active:scale-[0.97] cursor-pointer border ${
+                  isLight 
+                    ? 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-900 border-amber-500/30 shadow-sm' 
+                    : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border-amber-500/30 shadow-md'
+                }`}
+                title="Launch Large Phone Home Screen Widget"
+              >
+                <Smartphone size={16} className="text-amber-400" />
+                <span>Large Widget</span>
               </button>
             )}
           </div>
@@ -352,6 +406,115 @@ export const HomeDashboard: React.FC<Props> = ({
               />
             </div>
           </div>
+        </div>
+      </motion.div>
+
+      {/* 2.5 Daily Spending Limit Tracker (Budget Guardian) */}
+      <motion.div 
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: 0.1 }}
+        className={`rounded-[28px] p-5 sm:p-6 ${cardClass} relative overflow-hidden`}
+      >
+        <div className="relative z-10 space-y-3">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="flex items-center gap-2">
+              <span className={`w-2 h-2 rounded-full ${dailyProgress >= 100 ? 'bg-rose-400' : dailyProgress >= 75 ? 'bg-amber-400' : 'bg-emerald-400'} animate-pulse`} />
+              <span className={`text-[11px] font-bold uppercase tracking-widest ${textSecondary}`}>
+                DAILY SPENDING GUARDIAN
+              </span>
+            </div>
+            
+            <div className="flex items-center gap-2">
+              {onOpenGuardian && (
+                <button
+                  onClick={onOpenGuardian}
+                  className={`px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1.5 border transition-all hover:scale-105 active:scale-95 cursor-pointer shadow-sm ${
+                    dailyProgress >= 100
+                      ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                      : dailyProgress >= 90
+                        ? 'bg-orange-500/15 text-orange-400 border-orange-500/30'
+                        : dailyProgress >= 75
+                          ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                          : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                  }`}
+                  title="Inspect Daily Budget Guardian"
+                >
+                  {dailyProgress >= 75 ? (
+                    <ShieldAlert size={12} className="animate-pulse" />
+                  ) : (
+                    <ShieldCheck size={12} />
+                  )}
+                  <span>
+                    Today: {dailyProgress >= 100 ? 'Exceeded' : dailyProgress >= 90 ? 'Critical' : dailyProgress >= 75 ? 'Approaching' : 'On Track'}
+                  </span>
+                </button>
+              )}
+
+              {onNavigateToWidget && (
+                <button
+                  onClick={onNavigateToWidget}
+                  className="px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1 border border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 transition-all cursor-pointer"
+                  title="Open Large Phone Home Screen Widget"
+                >
+                  <Smartphone size={11} />
+                  <span>Large Widget</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <div className="flex items-baseline gap-1.5">
+              <span 
+                className="text-2xl sm:text-3xl font-black tabular-nums"
+                style={{ color: settings.accentColor }}
+              >
+                {settings.currencySymbol}
+              </span>
+              <span className={`text-3xl sm:text-4xl font-black tracking-tight tabular-nums ${textPrimary}`}>
+                {todaySpent.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+              </span>
+              <span className={`text-xs font-semibold ${textSecondary} ml-1`}>
+                / {effectiveDailyLimit > 0 ? `${settings.currencySymbol}${effectiveDailyLimit.toFixed(0)} limit` : 'no daily cap'}
+              </span>
+            </div>
+
+            <div className="text-right">
+              <span className="text-xs font-bold block tabular-nums" style={{ color: dailyProgress >= 100 ? '#F43F5E' : dailyProgress >= 75 ? '#FBBF24' : '#34D399' }}>
+                {effectiveDailyLimit > 0 ? (
+                  dailyProgress >= 100 ? (
+                    `Exceeded by ${settings.currencySymbol}${(todaySpent - effectiveDailyLimit).toFixed(0)}`
+                  ) : (
+                    `${settings.currencySymbol}${dailyRemaining.toFixed(0)} left today`
+                  )
+                ) : (
+                  'Configure in Settings'
+                )}
+              </span>
+              <span className={`text-[10px] ${textSecondary}`}>
+                {isCustomDailyLimit ? 'Custom Daily Limit' : 'Safe Daily Allowance'}
+              </span>
+            </div>
+          </div>
+
+          {/* Daily Track Progress Bar */}
+          {effectiveDailyLimit > 0 && (
+            <div className="space-y-1 pt-0.5">
+              <div className={`w-full h-2 rounded-full p-0.5 border overflow-hidden ${isLight ? 'bg-neutral-200/70 border-black/5' : 'bg-black/40 border-white/8'}`}>
+                <motion.div 
+                  initial={{ width: 0 }}
+                  animate={{ width: `${Math.min(dailyProgress, 100)}%` }}
+                  transition={{ duration: 0.8, ease: "easeOut" }}
+                  className="h-full rounded-full transition-all"
+                  style={{ 
+                    backgroundColor: dailyProgress >= 100 ? '#F43F5E' : dailyProgress >= 75 ? '#FBBF24' : '#34D399',
+                    boxShadow: `0 0 10px ${dailyProgress >= 100 ? '#F43F5E80' : dailyProgress >= 75 ? '#FBBF2480' : '#34D39980'}`
+                  }}
+                />
+              </div>
+            </div>
+          )}
         </div>
       </motion.div>
 

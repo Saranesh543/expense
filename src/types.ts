@@ -37,16 +37,19 @@ export interface RecurringExpense {
 
 export interface AppSettings {
   monthlyBudget: number; // In main currency (e.g., 20000)
+  dailySpendingLimit?: number; // In main currency (e.g., 1000). 0 or undefined for auto/safe allowance
   currency: string; // 'INR' | 'USD' | 'EUR' | 'GBP'
   currencySymbol: string; // '₹', '$', '€', '£'
   theme: 'dark' | 'light' | 'oled';
   accentColor: string; // '#FFC107' (Amber), '#10B981' (Emerald), '#6366F1' (Indigo), '#EC4899' (Pink), '#3B82F6' (Blue)
   dailyReminderTime: string; // "20:00"
+  enableDailyReminder?: boolean; // Auto notification reminder for updating today's expense
   enableNotifications: boolean;
+  enableDailyNotifications?: boolean; // Setting to toggle daily notifications specifically
   userName: string;
 }
 
-export type TabType = 'home' | 'expenses' | 'reports' | 'recurring' | 'advisor' | 'sheets' | 'settings';
+export type TabType = 'home' | 'expenses' | 'reports' | 'recurring' | 'advisor' | 'sheets' | 'settings' | 'widget';
 
 export interface GoogleSheetsConfig {
   spreadsheetId: string | null;
@@ -105,6 +108,17 @@ export interface BudgetGuardianAnalysis {
     limit: number;
     percentUsed: number;
   }>;
+  // Daily spending limit tracking feature
+  dailySpendingLimit: number;
+  isCustomDailyLimit: boolean;
+  todaySpent: number;
+  todayCount: number;
+  dailyRemaining: number;
+  dailyPercentUsed: number;
+  dailyStatus: GuardianStatus;
+  dailyExceeded: boolean;
+  dailyAlertHeadline: string;
+  dailyAlertDetails: string;
 }
 
 

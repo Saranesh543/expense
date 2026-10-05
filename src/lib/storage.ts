@@ -30,12 +30,15 @@ export const DEFAULT_CATEGORIES: Category[] = [
 
 export const DEFAULT_SETTINGS: AppSettings = {
   monthlyBudget: 0,
+  dailySpendingLimit: 0,
   currency: 'INR',
   currencySymbol: '₹',
   theme: 'dark',
   accentColor: '#FFC107',
   dailyReminderTime: '20:00',
+  enableDailyReminder: true,
   enableNotifications: true,
+  enableDailyNotifications: true,
   userName: '',
 };
 

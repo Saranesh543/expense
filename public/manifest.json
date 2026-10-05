@@ -1,0 +1,49 @@
+{
+  "id": "/",
+  "name": "Expense Tracker & Budget Guardian",
+  "short_name": "Expenses",
+  "description": "Minimalist, sleek expense tracking, daily budget guardian, and financial analytics.",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#0A0C10",
+  "background_color": "#0A0C10",
+  "categories": ["finance", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "/assets/icon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/android-icon-foreground.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Quick Add Expense",
+      "short_name": "Add Expense",
+      "description": "Log an expense immediately",
+      "url": "/?action=add",
+      "icons": [{ "src": "/assets/icon.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Daily Guardian Widget",
+      "short_name": "Widget",
+      "description": "View today's spending limit and budget runway",
+      "url": "/?tab=widget",
+      "icons": [{ "src": "/assets/icon.png", "sizes": "192x192" }]
+    }
+  ]
+}

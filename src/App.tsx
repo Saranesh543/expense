@@ -8,10 +8,12 @@ import { RecurringView } from './components/RecurringView';
 import { SettingsView } from './components/SettingsView';
 import { GeminiChatView } from './components/GeminiChatView';
 import { GoogleSheetsView } from './components/GoogleSheetsView';
+import { HomeScreenWidgetView } from './components/HomeScreenWidgetView';
 import { QuickAddModal } from './components/QuickAddModal';
 import { ExpenseDetailsModal } from './components/ExpenseDetailsModal';
 import { BudgetGuardianModal } from './components/BudgetGuardianModal';
 import { analyzeBudgetGuardian, evaluateGuardianNotification } from './lib/budgetGuardian';
+import { NotificationManager } from './lib/notifications';
 import { getAccessToken } from './lib/googleAuth';
 import { appendExpenseToSpreadsheet } from './lib/googleSheets';
 import { 
@@ -29,7 +31,8 @@ import {
   ShieldCheck,
   AlertTriangle,
   X,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Smartphone
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -96,6 +99,94 @@ export function App() {
       }
     }
   }, [expenses.length, settings.monthlyBudget]);
+
+  // PWA install prompt handler
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+
+  useEffect(() => {
+    // 1. Listen for PWA beforeinstallprompt
+    const installHandler = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+    };
+    window.addEventListener('beforeinstallprompt', installHandler);
+
+    // 2. Register Service Worker for PWA & native notifications
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+
+    // 3. Check URL parameters for direct PWA shortcut actions
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('action') === 'add') {
+      setIsAddModalOpen(true);
+    }
+    if (params.get('tab') === 'widget') {
+      setActiveTab('widget');
+    }
+
+    return () => {
+      window.removeEventListener('beforeinstallprompt', installHandler);
+    };
+  }, []);
+
+  // Auto notification reminder check for updating today's expense
+  useEffect(() => {
+    const checkReminder = () => {
+      const todayStr = new Date().toDateString();
+      const todayExpenses = expenses.filter(e => !e.isArchived && new Date(e.transactionDate).toDateString() === todayStr);
+      const todayPaise = todayExpenses.reduce((sum, e) => sum + e.amount, 0);
+      const todayCount = todayExpenses.length;
+
+      const res = NotificationManager.checkScheduledReminder(settings, todayPaise / 100, todayCount);
+      if (res.shouldRemind) {
+        showToast({
+          id: `scheduled_reminder_${Date.now()}`,
+          type: 'info',
+          icon: 'sparkles',
+          title: "📝 Daily Expense Reminder",
+          message: todayCount === 0
+            ? "Don't forget to record today's expenses and keep your Budget Guardian up to date!"
+            : `You've recorded ${settings.currencySymbol}${(todayPaise / 100).toFixed(0)} today. Any other purchases to log?`,
+          actionLabel: "Add Expense",
+          onAction: () => setIsAddModalOpen(true),
+          duration: 9000,
+        });
+      }
+    };
+
+    checkReminder();
+    const interval = setInterval(checkReminder, 25000);
+    return () => clearInterval(interval);
+  }, [expenses, settings]);
+
+  const handleTriggerInstall = async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      const choiceResult = await deferredPrompt.userChoice;
+      if (choiceResult && choiceResult.outcome === 'accepted') {
+        showToast({
+          id: 'installed_success',
+          type: 'success',
+          icon: 'check',
+          title: 'Added to Home Screen',
+          message: 'Expense Tracker launcher added to your phone!',
+        });
+      }
+      setDeferredPrompt(null);
+    }
+  };
+
+  const handleQuickAddExpense = (categoryId: string, amountPaise: number, merchant: string) => {
+    handleSaveExpense({
+      amount: amountPaise,
+      currency: settings.currency,
+      categoryId,
+      merchant,
+      paymentMethod: 'UPI',
+      transactionDate: new Date().toISOString(),
+    });
+  };
 
   // Google Sheets Handlers
   const handleUpdateSheetsConfig = (newCfg: Partial<GoogleSheetsConfig>) => {
@@ -328,9 +419,9 @@ export function App() {
   const navTabs = [
     { id: 'home', label: 'Home', shortLabel: 'Home', icon: Home },
     { id: 'expenses', label: 'Transactions', shortLabel: 'Expenses', icon: ListOrdered },
-    { id: 'reports', label: 'Analytics', shortLabel: 'Analytics', icon: PieChart },
-    { id: 'recurring', label: 'Recurring', shortLabel: 'Recurring', icon: Repeat },
-    { id: 'advisor', label: 'Gemini AI', shortLabel: 'Gemini', icon: Sparkles },
+    { id: 'reports', label: 'Analytics', shortLabel: 'Reports', icon: PieChart },
+    { id: 'recurring', label: 'Recurring', shortLabel: 'Repeat', icon: Repeat },
+    { id: 'advisor', label: 'Gemini AI', shortLabel: 'AI', icon: Sparkles },
     { id: 'sheets', label: 'Google Sheets', shortLabel: 'Sheets', icon: FileSpreadsheet },
     { id: 'settings', label: 'Settings', shortLabel: 'Settings', icon: SettingsIcon },
   ];
@@ -409,11 +500,38 @@ export function App() {
 
         {/* Right Action Area in Top Header */}
         <div className="flex items-center gap-2">
-          {/* Dedicated Quick Settings Button on Mobile View (Canonical Top-Right Position) */}
+          {/* Status Indicator capsule matching reference design */}
+          <div 
+            className={`hidden sm:flex items-center gap-2 px-2.5 sm:px-3 py-1 rounded-full border text-[11px] font-semibold ${
+              isLight ? 'bg-black/[0.04] border-black/[0.08] text-neutral-600' : 'bg-white/[0.05] border-white/10 text-neutral-300'
+            }`}
+          >
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
+            <span>Active</span>
+          </div>
+
+          {/* Quick Large Widget Launcher */}
+          <button
+            id="header-widget-btn"
+            onClick={() => setActiveTab('widget')}
+            className={`flex items-center justify-center w-9 h-9 rounded-2xl border transition-all cursor-pointer shrink-0 ${
+              activeTab === 'widget'
+                ? 'bg-amber-400 text-black border-amber-400 shadow-sm font-bold'
+                : isLight
+                  ? 'bg-black/[0.04] border-black/[0.08] text-neutral-700 hover:bg-black/[0.08]'
+                  : 'bg-white/[0.06] border-white/10 text-neutral-300 hover:bg-white/[0.12]'
+            }`}
+            title="Large Phone Home Screen Widget"
+            aria-label="Large Phone Home Screen Widget"
+          >
+            <Smartphone size={17} />
+          </button>
+
+          {/* Dedicated Quick Settings Button on Mobile View (Canonical Far-Right Anchor) */}
           <button
             id="mobile-header-settings-btn"
             onClick={() => setActiveTab('settings')}
-            className={`md:hidden flex items-center justify-center w-9 h-9 rounded-2xl border transition-all cursor-pointer ${
+            className={`md:hidden flex items-center justify-center w-9 h-9 rounded-2xl border transition-all cursor-pointer shrink-0 ${
               activeTab === 'settings'
                 ? isLight 
                   ? 'bg-black text-white border-black shadow-sm' 
@@ -432,16 +550,6 @@ export function App() {
           >
             <SettingsIcon size={18} strokeWidth={activeTab === 'settings' ? 2.5 : 2} />
           </button>
-
-          {/* Status Indicator capsule matching reference design */}
-          <div 
-            className={`flex items-center gap-2 px-2.5 sm:px-3 py-1 rounded-full border text-[11px] font-semibold ${
-              isLight ? 'bg-black/[0.04] border-black/[0.08] text-neutral-600' : 'bg-white/[0.05] border-white/10 text-neutral-300'
-            }`}
-          >
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
-            <span className="hidden sm:inline">Active</span>
-          </div>
         </div>
       </header>
 
@@ -467,7 +575,29 @@ export function App() {
                 onNavigateToSettings={() => setActiveTab('settings')}
                 onNavigateToAdvisor={() => setActiveTab('advisor')}
                 onNavigateToSheets={() => setActiveTab('sheets')}
+                onNavigateToWidget={() => setActiveTab('widget')}
                 onOpenGuardian={() => setIsGuardianModalOpen(true)}
+              />
+            </motion.div>
+          )}
+
+          {activeTab === 'widget' && (
+            <motion.div
+              key="widget"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.25 }}
+            >
+              <HomeScreenWidgetView
+                expenses={expenses}
+                categories={categories}
+                settings={settings}
+                onOpenAddModal={() => setIsAddModalOpen(true)}
+                onQuickAdd={handleQuickAddExpense}
+                onClose={() => setActiveTab('home')}
+                deferredPrompt={deferredPrompt}
+                onTriggerInstall={handleTriggerInstall}
               />
             </motion.div>
           )}
@@ -582,6 +712,7 @@ export function App() {
                 onImportJSON={handleImportJSON}
                 onResetData={handleResetData}
                 onNavigateToSheets={() => setActiveTab('sheets')}
+                onNavigateToWidget={() => setActiveTab('widget')}
                 onBack={() => setActiveTab('home')}
               />
             </motion.div>
@@ -646,7 +777,7 @@ export function App() {
                 key={tab.id}
                 id={`dock-tab-${tab.id}`}
                 onClick={() => setActiveTab(tab.id as TabType)}
-                className={`flex-1 min-w-[44px] sm:min-w-[54px] flex flex-col items-center justify-center py-1 sm:py-1.5 px-1 sm:px-2 rounded-2xl sm:rounded-full transition-all duration-200 cursor-pointer shrink-0 select-none ${
+                className={`flex-1 min-w-[38px] sm:min-w-[54px] flex flex-col items-center justify-center py-1 sm:py-1.5 px-0.5 sm:px-2 rounded-2xl sm:rounded-full transition-all duration-200 cursor-pointer shrink-0 select-none ${
                   isActive 
                     ? isLight
                       ? 'bg-black/5 font-extrabold shadow-sm'
@@ -657,8 +788,8 @@ export function App() {
                   color: isActive ? settings.accentColor : undefined
                 }}
               >
-                <Icon size={18} strokeWidth={isActive ? 2.5 : 1.8} className="transition-transform group-hover:scale-110" />
-                <span className="text-[10px] tracking-tight mt-0.5 leading-none font-medium truncate max-w-[52px] sm:max-w-none">
+                <Icon size={17} strokeWidth={isActive ? 2.5 : 1.8} className="transition-transform group-hover:scale-110" />
+                <span className="text-[10px] tracking-tight mt-0.5 leading-none font-medium truncate max-w-[46px] sm:max-w-none">
                   <span className="sm:hidden">{tab.shortLabel}</span>
                   <span className="hidden sm:inline">{tab.label}</span>
                 </span>
