@@ -11,7 +11,9 @@ import {
   CreditCard,
   ChevronRight,
   Wallet,
-  Receipt
+  Receipt,
+  ShieldAlert,
+  ShieldCheck
 } from 'lucide-react';
 import { motion } from 'motion/react';
 
@@ -24,6 +26,8 @@ interface Props {
   onNavigateToExpenses: () => void;
   onNavigateToReports: () => void;
   onNavigateToSettings: () => void;
+  onNavigateToAdvisor?: () => void;
+  onOpenGuardian?: () => void;
 }
 
 export const HomeDashboard: React.FC<Props> = ({
@@ -34,7 +38,9 @@ export const HomeDashboard: React.FC<Props> = ({
   onSelectExpense,
   onNavigateToExpenses,
   onNavigateToReports,
-  onNavigateToSettings
+  onNavigateToSettings,
+  onNavigateToAdvisor,
+  onOpenGuardian
 }) => {
   const isLight = settings.theme === 'light';
 
@@ -188,7 +194,7 @@ export const HomeDashboard: React.FC<Props> = ({
             </p>
           </div>
 
-          <div className="pt-2">
+          <div className="pt-2 flex items-center gap-2.5 flex-wrap">
             <button
               id="hero-add-expense-btn"
               onClick={onOpenAddModal}
@@ -201,6 +207,22 @@ export const HomeDashboard: React.FC<Props> = ({
               <Plus size={18} strokeWidth={2.5} />
               <span>Add Expense</span>
             </button>
+
+            {onNavigateToAdvisor && (
+              <button
+                id="hero-ask-ai-btn"
+                onClick={onNavigateToAdvisor}
+                className={`inline-flex items-center gap-2 px-4 py-3 rounded-full font-bold text-xs tracking-wide transition-all duration-200 hover:scale-[1.03] active:scale-[0.97] cursor-pointer border ${
+                  isLight 
+                    ? 'bg-white/80 hover:bg-white text-zinc-800 border-black/10 shadow-sm' 
+                    : 'bg-white/[0.06] hover:bg-white/[0.12] text-zinc-100 border-white/10 shadow-md'
+                }`}
+                title="Ask Gemini AI Advisor"
+              >
+                <Sparkles size={16} style={{ color: settings.accentColor }} />
+                <span>Ask AI Advisor</span>
+              </button>
+            )}
           </div>
         </div>
       </motion.div>
@@ -216,15 +238,41 @@ export const HomeDashboard: React.FC<Props> = ({
         <div className="absolute -bottom-20 -left-20 w-44 h-44 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none" />
 
         <div className="relative z-10 space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between flex-wrap gap-2">
             <span className={`text-[11px] font-bold uppercase tracking-widest ${textSecondary}`}>
               TOTAL SPENT THIS MONTH
             </span>
-            <span className={`text-xs font-semibold ${textSecondary}`}>
-              {settings.monthlyBudget > 0 
-                ? `Budget: ${settings.currencySymbol}${settings.monthlyBudget.toLocaleString('en-IN')}`
-                : 'No budget set'}
-            </span>
+            <div className="flex items-center gap-2">
+              {settings.monthlyBudget > 0 && onOpenGuardian && (
+                <button
+                  onClick={onOpenGuardian}
+                  className={`px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1.5 border transition-all hover:scale-105 active:scale-95 cursor-pointer shadow-sm ${
+                    budgetProgress >= 100
+                      ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                      : budgetProgress >= 90
+                        ? 'bg-orange-500/15 text-orange-400 border-orange-500/30'
+                        : budgetProgress >= 75
+                          ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                          : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                  }`}
+                  title="Inspect Budget Guardian Analysis"
+                >
+                  {budgetProgress >= 75 ? (
+                    <ShieldAlert size={12} className="animate-pulse" />
+                  ) : (
+                    <ShieldCheck size={12} />
+                  )}
+                  <span>
+                    Guardian: {budgetProgress >= 100 ? 'Exceeded' : budgetProgress >= 90 ? 'Critical' : budgetProgress >= 75 ? 'Approaching' : 'Safe'}
+                  </span>
+                </button>
+              )}
+              <span className={`text-xs font-semibold ${textSecondary}`}>
+                {settings.monthlyBudget > 0 
+                  ? `Budget: ${settings.currencySymbol}${settings.monthlyBudget.toLocaleString('en-IN')}`
+                  : 'No budget set'}
+              </span>
+            </div>
           </div>
 
           <div className="flex items-center justify-between">

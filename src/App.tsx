@@ -1,13 +1,16 @@
-import React, { useState, useEffect } from 'react';
-import { Category, Expense, RecurringExpense, AppSettings, TabType } from './types';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Category, Expense, RecurringExpense, AppSettings, TabType, ToastItem } from './types';
 import { Storage } from './lib/storage';
 import { HomeDashboard } from './components/HomeDashboard';
 import { ExpensesList } from './components/ExpensesList';
 import { ReportsView } from './components/ReportsView';
 import { RecurringView } from './components/RecurringView';
 import { SettingsView } from './components/SettingsView';
+import { GeminiChatView } from './components/GeminiChatView';
 import { QuickAddModal } from './components/QuickAddModal';
 import { ExpenseDetailsModal } from './components/ExpenseDetailsModal';
+import { BudgetGuardianModal } from './components/BudgetGuardianModal';
+import { analyzeBudgetGuardian, evaluateGuardianNotification } from './lib/budgetGuardian';
 import { 
   Home, 
   ListOrdered, 
@@ -18,7 +21,11 @@ import {
   Sparkles, 
   CheckCircle,
   TrendingUp,
-  CreditCard
+  CreditCard,
+  ShieldAlert,
+  ShieldCheck,
+  AlertTriangle,
+  X
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -34,11 +41,24 @@ export function App() {
   // Modals state
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [selectedExpense, setSelectedExpense] = useState<Expense | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isGuardianModalOpen, setIsGuardianModalOpen] = useState(false);
+  const [activeToast, setActiveToast] = useState<ToastItem | null>(null);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 2500);
+  const showToast = (toastOrMsg: string | ToastItem) => {
+    if (typeof toastOrMsg === 'string') {
+      const item: ToastItem = {
+        id: Date.now().toString(),
+        message: toastOrMsg,
+        type: 'success',
+        duration: 2600,
+      };
+      setActiveToast(item);
+      setTimeout(() => setActiveToast(curr => curr?.id === item.id ? null : curr), 2600);
+    } else {
+      setActiveToast(toastOrMsg);
+      const duration = toastOrMsg.duration || 3800;
+      setTimeout(() => setActiveToast(curr => curr?.id === toastOrMsg.id ? null : curr), duration);
+    }
   };
 
   // Initial load
@@ -48,6 +68,28 @@ export function App() {
     setRecurring(Storage.getRecurring());
     setSettings(Storage.getSettings());
   }, []);
+
+  // Guardian analysis computation
+  const guardianAnalysis = useMemo(() => {
+    return analyzeBudgetGuardian(expenses, categories, settings);
+  }, [expenses, categories, settings]);
+
+  // Initial proactive Guardian warning on app load if approaching/exceeded
+  useEffect(() => {
+    if (expenses.length > 0 && settings.monthlyBudget > 0) {
+      const analysis = analyzeBudgetGuardian(expenses, categories, settings);
+      if (analysis.status === 'approaching' || analysis.status === 'critical' || analysis.status === 'exceeded') {
+        const sessionKey = `guardian_warned_${new Date().toISOString().slice(0, 7)}_${analysis.status}`;
+        if (!sessionStorage.getItem(sessionKey)) {
+          sessionStorage.setItem(sessionKey, 'true');
+          const alert = evaluateGuardianNotification(analysis, settings, undefined, () => setIsGuardianModalOpen(true));
+          if (alert) {
+            setTimeout(() => showToast(alert), 800);
+          }
+        }
+      }
+    }
+  }, [expenses.length, settings.monthlyBudget]);
 
   // CRUD Handlers
   const handleSaveExpense = (newExpData: Omit<Expense, 'id' | 'createdAt'>) => {
@@ -60,7 +102,22 @@ export function App() {
     const updated = [newExpense, ...expenses];
     setExpenses(updated);
     Storage.saveExpenses(updated);
-    showToast('Expense recorded');
+
+    // Evaluate Budget Guardian
+    const newAnalysis = analyzeBudgetGuardian(updated, categories, settings);
+    const targetCat = categories.find(c => c.id === newExpense.categoryId);
+    const guardianAlert = evaluateGuardianNotification(
+      newAnalysis, 
+      settings, 
+      targetCat, 
+      () => setIsGuardianModalOpen(true)
+    );
+
+    if (guardianAlert) {
+      showToast(guardianAlert);
+    } else {
+      showToast('Expense recorded');
+    }
   };
 
   const handleUpdateExpense = (updatedExpense: Expense) => {
@@ -68,7 +125,22 @@ export function App() {
     setExpenses(updated);
     Storage.saveExpenses(updated);
     setSelectedExpense(null);
-    showToast('Expense updated');
+
+    // Evaluate Budget Guardian
+    const newAnalysis = analyzeBudgetGuardian(updated, categories, settings);
+    const targetCat = categories.find(c => c.id === updatedExpense.categoryId);
+    const guardianAlert = evaluateGuardianNotification(
+      newAnalysis, 
+      settings, 
+      targetCat, 
+      () => setIsGuardianModalOpen(true)
+    );
+
+    if (guardianAlert) {
+      showToast(guardianAlert);
+    } else {
+      showToast('Expense updated');
+    }
   };
 
   const handleDeleteExpense = (id: string) => {
@@ -216,6 +288,7 @@ export function App() {
     { id: 'expenses', label: 'Transactions', icon: ListOrdered },
     { id: 'reports', label: 'Analytics', icon: PieChart },
     { id: 'recurring', label: 'Recurring', icon: Repeat },
+    { id: 'advisor', label: 'Gemini AI', icon: Sparkles },
     { id: 'settings', label: 'Settings', icon: SettingsIcon },
   ];
 
@@ -324,6 +397,8 @@ export function App() {
                 onNavigateToExpenses={() => setActiveTab('expenses')}
                 onNavigateToReports={() => setActiveTab('reports')}
                 onNavigateToSettings={() => setActiveTab('settings')}
+                onNavigateToAdvisor={() => setActiveTab('advisor')}
+                onOpenGuardian={() => setIsGuardianModalOpen(true)}
               />
             </motion.div>
           )}
@@ -382,6 +457,23 @@ export function App() {
             </motion.div>
           )}
 
+          {activeTab === 'advisor' && (
+            <motion.div
+              key="advisor"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.25 }}
+            >
+              <GeminiChatView
+                expenses={expenses}
+                categories={categories}
+                recurring={recurring}
+                settings={settings}
+              />
+            </motion.div>
+          )}
+
           {activeTab === 'settings' && (
             <motion.div
               key="settings"
@@ -406,19 +498,44 @@ export function App() {
         </AnimatePresence>
       </main>
 
-      {/* Floating Action Button (+) with luminous ambient glow, elevated above dock */}
-      <button
-        id="global-floating-add-btn"
-        onClick={() => setIsAddModalOpen(true)}
-        className="fixed bottom-22 sm:bottom-24 right-5 sm:right-8 z-40 w-14 h-14 rounded-full text-black flex items-center justify-center shadow-2xl transition-all duration-300 hover:scale-110 active:scale-95 cursor-pointer"
-        style={{ 
-          backgroundColor: settings.accentColor,
-          boxShadow: `0 12px 28px -4px ${settings.accentColor}70, 0 4px 12px -2px ${settings.accentColor}50`
-        }}
-        title="Add Expense"
-      >
-        <Plus size={28} strokeWidth={2.8} />
-      </button>
+      {/* Floating Action Button (+) with luminous ambient glow, elevated above dock, and hover tooltip */}
+      <div className="fixed bottom-22 sm:bottom-24 right-5 sm:right-8 z-40 flex items-center group pointer-events-none">
+        {/* Subtle tooltip / floating label on hover or focus */}
+        <div
+          id="global-floating-add-tooltip"
+          role="tooltip"
+          className={`pointer-events-none mr-3 px-3 py-1.5 rounded-full text-xs font-semibold tracking-wide backdrop-blur-md transition-all duration-200 ease-out whitespace-nowrap select-none shadow-xl border flex items-center gap-1.5 opacity-0 translate-x-2.5 group-hover:opacity-100 group-hover:translate-x-0 group-focus-within:opacity-100 group-focus-within:translate-x-0 ${
+            isLight
+              ? 'bg-zinc-900/90 text-white border-zinc-700/50 shadow-black/20'
+              : 'bg-zinc-900/90 text-zinc-100 border-white/15 shadow-black/40'
+          }`}
+          style={{
+            boxShadow: '0 8px 24px -4px rgba(0,0,0,0.4)',
+          }}
+        >
+          <span
+            className="w-1.5 h-1.5 rounded-full"
+            style={{ backgroundColor: settings.accentColor }}
+          />
+          <span>Add Expense</span>
+        </div>
+
+        {/* Action Button */}
+        <button
+          id="global-floating-add-btn"
+          aria-describedby="global-floating-add-tooltip"
+          aria-label="Add Expense"
+          onClick={() => setIsAddModalOpen(true)}
+          className="pointer-events-auto w-14 h-14 rounded-full text-black flex items-center justify-center shadow-2xl transition-all duration-300 hover:scale-110 active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+          style={{ 
+            backgroundColor: settings.accentColor,
+            boxShadow: `0 12px 28px -4px ${settings.accentColor}70, 0 4px 12px -2px ${settings.accentColor}50`
+          }}
+          title="Add Expense"
+        >
+          <Plus size={28} strokeWidth={2.8} />
+        </button>
+      </div>
 
       {/* Floating Glass Dock Navigation for Mobile/Tablet */}
       <div className="fixed bottom-4 left-4 right-4 z-30 max-w-lg mx-auto pointer-events-auto">
@@ -468,19 +585,99 @@ export function App() {
         onDeleteExpense={handleDeleteExpense}
       />
 
-      {/* Toast Notification with Glass Surface */}
+      {/* Budget Guardian Analysis Modal */}
+      <BudgetGuardianModal
+        isOpen={isGuardianModalOpen}
+        onClose={() => setIsGuardianModalOpen(false)}
+        analysis={guardianAnalysis}
+        settings={settings}
+        categories={categories}
+        onNavigateToAdvisor={() => {
+          setIsGuardianModalOpen(false);
+          setActiveTab('advisor');
+        }}
+        onNavigateToSettings={() => {
+          setIsGuardianModalOpen(false);
+          setActiveTab('settings');
+        }}
+      />
+
+      {/* Enhanced Toast Notification with Glass Surface & Budget Guardian Support */}
       <AnimatePresence>
-        {toastMessage && (
+        {activeToast && (
           <motion.div
-            initial={{ opacity: 0, y: -20, scale: 0.9 }}
+            key={activeToast.id}
+            initial={{ opacity: 0, y: -24, scale: 0.92 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -20, scale: 0.9 }}
-            className={`fixed top-18 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl border shadow-2xl ${
-              isLight ? 'glass-surface-light-elevated text-black' : 'glass-surface-elevated text-white'
+            exit={{ opacity: 0, y: -20, scale: 0.92 }}
+            transition={{ duration: 0.22, ease: 'easeOut' }}
+            className={`fixed top-18 right-4 sm:right-6 z-50 max-w-sm sm:max-w-md flex items-start gap-3 p-3.5 sm:p-4 rounded-2xl border shadow-2xl backdrop-blur-2xl ${
+              activeToast.type === 'danger'
+                ? 'bg-rose-950/85 border-rose-500/40 text-white shadow-rose-950/50'
+                : activeToast.type === 'warning'
+                  ? 'bg-amber-950/85 border-amber-500/40 text-white shadow-amber-950/50'
+                  : activeToast.type === 'guardian'
+                    ? 'bg-zinc-900/90 border-amber-400/40 text-white shadow-black/50'
+                    : isLight
+                      ? 'glass-surface-light-elevated text-black border-black/10'
+                      : 'glass-surface-elevated text-white border-white/15'
             }`}
+            style={{
+              boxShadow: activeToast.type === 'danger'
+                ? '0 16px 36px -8px rgba(244, 63, 94, 0.4), 0 0 0 1px rgba(244, 63, 94, 0.2)'
+                : activeToast.type === 'warning' || activeToast.type === 'guardian'
+                  ? '0 16px 36px -8px rgba(251, 191, 36, 0.35), 0 0 0 1px rgba(251, 191, 36, 0.25)'
+                  : undefined,
+            }}
           >
-            <CheckCircle size={16} className="text-emerald-400" strokeWidth={2.4} />
-            <span className="text-xs font-bold">{toastMessage}</span>
+            <div className="shrink-0 mt-0.5">
+              {activeToast.type === 'danger' && (
+                <div className="w-8 h-8 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-400">
+                  <AlertTriangle size={18} strokeWidth={2.4} />
+                </div>
+              )}
+              {(activeToast.type === 'warning' || activeToast.type === 'guardian') && (
+                <div className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
+                  <ShieldAlert size={18} strokeWidth={2.4} className="animate-pulse" />
+                </div>
+              )}
+              {activeToast.type !== 'danger' && activeToast.type !== 'warning' && activeToast.type !== 'guardian' && (
+                <div className="w-8 h-8 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                  <CheckCircle size={18} strokeWidth={2.4} />
+                </div>
+              )}
+            </div>
+
+            <div className="flex-1 min-w-0 pr-1">
+              {activeToast.title && (
+                <div className="font-extrabold text-xs tracking-tight mb-0.5 flex items-center gap-1.5">
+                  <span>{activeToast.title}</span>
+                </div>
+              )}
+              <div className="text-xs font-medium opacity-90 leading-snug">
+                {activeToast.message}
+              </div>
+
+              {activeToast.actionLabel && activeToast.onAction && (
+                <button
+                  onClick={() => {
+                    activeToast.onAction?.();
+                    setActiveToast(null);
+                  }}
+                  className="mt-2 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer border border-white/20 inline-flex items-center gap-1"
+                >
+                  <span>{activeToast.actionLabel}</span>
+                  <span>→</span>
+                </button>
+              )}
+            </div>
+
+            <button
+              onClick={() => setActiveToast(null)}
+              className="text-white/60 hover:text-white transition-colors p-1 cursor-pointer shrink-0 -mr-1 -mt-1"
+            >
+              <X size={14} />
+            </button>
           </motion.div>
         )}
       </AnimatePresence>

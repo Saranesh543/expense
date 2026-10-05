@@ -46,4 +46,56 @@ export interface AppSettings {
   userName: string;
 }
 
-export type TabType = 'home' | 'expenses' | 'reports' | 'recurring' | 'settings';
+export type TabType = 'home' | 'expenses' | 'reports' | 'recurring' | 'advisor' | 'settings';
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'model';
+  content: string;
+  timestamp: string;
+  modelUsed?: string;
+  error?: boolean;
+}
+
+export type ChatRole = 'advisor' | 'budget_coach' | 'frugal_analyst' | 'wealth_planner';
+export type GeminiModelChoice = 'gemini-3.5-flash' | 'gemini-3.1-flash-lite' | 'gemini-3.1-pro-preview';
+
+export type ToastType = 'success' | 'warning' | 'danger' | 'info' | 'guardian';
+
+export interface ToastItem {
+  id: string;
+  title?: string;
+  message: string;
+  type?: ToastType;
+  actionLabel?: string;
+  onAction?: () => void;
+  icon?: 'check' | 'shield' | 'alert' | 'info' | 'sparkles';
+  duration?: number;
+}
+
+export type GuardianStatus = 'healthy' | 'approaching' | 'critical' | 'exceeded' | 'unconfigured';
+
+export interface BudgetGuardianAnalysis {
+  status: GuardianStatus;
+  monthlyBudget: number;
+  monthlySpent: number;
+  remainingBudget: number;
+  percentUsed: number;
+  dayOfMonth: number;
+  daysInMonth: number;
+  daysRemaining: number;
+  dailySafeAllowance: number;
+  projectedMonthEndSpend: number;
+  isVelocityHigh: boolean;
+  alertHeadline: string;
+  alertDetails: string;
+  categoryAlerts: Array<{
+    categoryId: string;
+    categoryName: string;
+    spent: number;
+    limit: number;
+    percentUsed: number;
+  }>;
+}
+
+
